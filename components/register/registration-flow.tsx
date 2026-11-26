@@ -15,8 +15,10 @@ import {
   type PaymentHandle,
 } from "@/components/register/payment-fields";
 import {
+  AthMovilButtonPayment,
   AthMovilInstructions,
   AthMovilUnderReview,
+  type AthMovilButtonHandle,
 } from "@/components/register/ath-movil-payment";
 import {
   ChildrenFields,
@@ -26,7 +28,7 @@ import {
   type Child,
   type ChildErrors,
 } from "@/components/register/children-fields";
-import { paymentCode } from "@/lib/ath-movil/config";
+import { buttonTakes, paymentCode } from "@/lib/ath-movil/config";
 import { formatFinishTime, resultPace } from "@/lib/results/evidence";
 import type { OwnFinish } from "@/lib/results/queries";
 import type { Translate } from "@/lib/i18n/translate";
@@ -378,6 +380,9 @@ export function RegistrationFlow({
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod>("stripe");
   const [reference, setReference] = useState("");
   const [referenceError, setReferenceError] = useState(false);
+  const athButtonRef = useRef<AthMovilButtonHandle>(null);
+  /** The runner chose, or was sent, to send the ATH Móvil payment by hand. */
+  const [athByHand, setAthByHand] = useState(false);
 
   const stripeAvailable = Boolean(payment?.clientSecret) && paymentsConfigured();
   // The account the organizer picked for this race, if it takes ATH Móvil.
@@ -389,6 +394,14 @@ export function RegistrationFlow({
     ? "ath_movil"
     : "stripe";
   const payingByAth = event.bookable && method === "ath_movil";
+  // With Payment Button keys on the account, ATH Móvil is asked for the money
+  // in the runner's app; the hand-sent instructions are the fallback.
+  const athPush =
+    payingByAth &&
+    Boolean(athAccount?.automatic) &&
+    payment !== null &&
+    buttonTakes(payment.amount) &&
+    !athByHand;
 
   const category =
     event.categories.find((c) => c.id === categoryId) ?? event.categories[0];
@@ -627,6 +640,16 @@ export function RegistrationFlow({
           });
           setStep(4);
         })
+        .catch(() => fail("registrationFailed"))
+        .finally(() => setSubmitting(false));
+      return;
+    }
+    if (step === 4 && athPush) {
+      const handle = athButtonRef.current;
+      if (!handle) return;
+      setSubmitting(true);
+      handle
+        .start()
         .catch(() => fail("registrationFailed"))
         .finally(() => setSubmitting(false));
       return;
@@ -1537,9 +1560,11 @@ export function RegistrationFlow({
               </h1>
               <p className="mt-3 text-[15px] text-fg-dim">
                 {t(
-                  payingByAth
-                    ? "register.athMovil.body"
-                    : "register.step4.body",
+                  athPush
+                    ? "register.athMovil.button.body"
+                    : payingByAth
+                      ? "register.athMovil.body"
+                      : "register.step4.body",
                 )}
               </p>
 
@@ -1609,8 +1634,37 @@ export function RegistrationFlow({
                 </RadioGroup>
               ) : null}
 
-              {payingByAth && payment && athAccount ? (
+              {athPush && payment && athAccount ? (
                 <div className="mt-8">
+                  <AthMovilButtonPayment
+                    // A repriced order starts afresh.
+                    key={`${payment.registrationId}-${payment.amount}`}
+                    ref={athButtonRef}
+                    registrationId={payment.registrationId}
+                    account={athAccount}
+                    amount={payment.amount}
+                    defaultPhone={runner.phone}
+                    onConfirmed={finish}
+                    onFallback={(error) => {
+                      setAthByHand(true);
+                      if (error) fail(error);
+                    }}
+                    onError={fail}
+                  />
+                </div>
+              ) : payingByAth && payment && athAccount ? (
+                <div className="mt-8">
+                  {athAccount.automatic && buttonTakes(payment.amount) ? (
+                    <p className="mb-4 text-[14px] text-fg-muted">
+                      <button
+                        type="button"
+                        onClick={() => setAthByHand(false)}
+                        className="font-semibold text-neon-lime underline underline-offset-4"
+                      >
+                        {t("register.athMovil.button.backToApp")}
+                      </button>
+                    </p>
+                  ) : null}
                   <AthMovilInstructions
                     account={athAccount}
                     amount={payment.amount}
@@ -1792,9 +1846,11 @@ export function RegistrationFlow({
                 {submitting
                   ? t("register.summary.processing")
                   : step === 4
-                    ? payingByAth
-                      ? t("register.athMovil.submit")
-                      : t("register.summary.complete")
+                    ? athPush
+                      ? t("register.athMovil.button.submit")
+                      : payingByAth
+                        ? t("register.athMovil.submit")
+                        : t("register.summary.complete")
                     : t("register.summary.continue")}
               </Button>
               {step > 1 ? (
@@ -1871,9 +1927,11 @@ export function RegistrationFlow({
             {submitting
               ? t("register.summary.processing")
               : step === 4
-                ? payingByAth
-                  ? t("register.athMovil.submitShort")
-                  : t("register.summary.completeShort")
+                ? athPush
+                  ? t("register.athMovil.button.submitShort")
+                  : payingByAth
+                    ? t("register.athMovil.submitShort")
+                    : t("register.summary.completeShort")
                 : t("register.summary.continue")}
           </Button>
         </div>

@@ -123,7 +123,28 @@ export type AthMovilAccountRow = AthMovilAccount & {
    * (`withOwners`).
    */
   owner: AthMovilOwner | null;
+  /**
+   * The last characters of the Payment Button public token, so the admin can
+   * tell which keys are on file; null without keys, and on every page but the
+   * admin's (`withKeys`). The keys themselves never leave the server.
+   */
+  keyHint: string | null;
 };
+
+/** "…c4f2": enough of a public token to recognise it by. */
+export function keyHint(publicToken: string): string {
+  return `…${publicToken.slice(-4)}`;
+}
+
+/** The accounts' key hints, by account id. Service role: admins only. */
+export async function getKeyHints(accountIds: string[]): Promise<Map<string, string>> {
+  if (!accountIds.length) return new Map();
+  const { data } = await createAdminClient()
+    .from("ath_movil_account_keys")
+    .select("account_id, public_token")
+    .in("account_id", accountIds);
+  return new Map((data ?? []).map((k) => [k.account_id, keyHint(k.public_token)]));
+}
 
 /**
  * These accounts' owners, by id. Read with the service role: an owner's
@@ -146,19 +167,25 @@ export async function getOwners(
 
 /**
  * The ATH Móvil Business accounts admins have listed, by label. Retired ones
- * are left out unless asked for, and owners are only looked up when asked
- * for: both are for the admin page alone, which has checked the role.
+ * are left out unless asked for, and owners and key hints are only looked
+ * up when asked for: all are for the admin page alone, which has checked the
+ * role.
  */
 export async function listAthMovilAccounts({
   includeRetired = false,
   withOwners = false,
-}: { includeRetired?: boolean; withOwners?: boolean } = {}): Promise<AthMovilAccountRow[]> {
+  withKeys = false,
+}: {
+  includeRetired?: boolean;
+  withOwners?: boolean;
+  withKeys?: boolean;
+} = {}): Promise<AthMovilAccountRow[]> {
   if (!hasSupabaseEnv()) return [];
 
   const supabase = await createClient();
   let query = supabase
     .from("ath_movil_accounts")
-    .select("id, label, path, qr_path, active, owner_id");
+    .select("id, label, path, qr_path, active, owner_id, button_enabled");
   if (!includeRetired) query = query.eq("active", true);
   const { data, error } = await query.order("label");
   if (error || !data) return [];
@@ -166,11 +193,15 @@ export async function listAthMovilAccounts({
   const owners = withOwners
     ? await getOwners(data.map((r) => r.owner_id))
     : new Map<string, AthMovilOwner>();
+  const hints = withKeys
+    ? await getKeyHints(data.filter((r) => r.button_enabled).map((r) => r.id))
+    : new Map<string, string>();
 
   return data.map((r) => ({
     ...toAthMovilAccount(r),
     qrPath: r.qr_path,
     active: r.active,
     owner: r.owner_id ? (owners.get(r.owner_id) ?? null) : null,
+    keyHint: hints.get(r.id) ?? null,
   }));
 }

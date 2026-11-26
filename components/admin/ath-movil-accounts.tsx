@@ -23,6 +23,7 @@ import {
 import type { AthMovilAccountRow, AthMovilOwner } from "@/lib/ath-movil/queries";
 import { createClient } from "@/lib/supabase/client";
 import { focusKey, focusSoon } from "@/components/organizer/row-focus";
+import { AthMovilKeys } from "./ath-movil-keys";
 
 /**
  * The admin's list of ATH Móvil Business accounts: what organizers pick from
@@ -189,6 +190,12 @@ export function AthMovilAccounts({
                       )}
                 </Button>
               </div>
+              <AthMovilKeys
+                account={account}
+                onChange={(next) =>
+                  setAccounts((all) => all.map((a) => (a.id === next.id ? next : a)))
+                }
+              />
             </li>
           ),
         )}

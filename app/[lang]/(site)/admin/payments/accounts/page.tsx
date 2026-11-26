@@ -21,7 +21,7 @@ export default async function AdminAthMovilAccountsPage() {
 
   const [t, accounts] = await Promise.all([
     getT(),
-    listAthMovilAccounts({ includeRetired: true, withOwners: true }),
+    listAthMovilAccounts({ includeRetired: true, withOwners: true, withKeys: true }),
   ]);
 
   return (

@@ -15,6 +15,11 @@ import { hasSupabaseEnv, supabaseEnv } from "@/lib/supabase/env";
  * `20261027120000_organizer_payment_review.sql` and
  * `20261103120000_ath_movil_accounts.sql`.
  *
+ * An account with Payment Button API keys on file (`automatic`) is paid
+ * without any of that: the payment step asks ATH Móvil to push the payment
+ * to the runner's phone, and the sign-up is confirmed once they approve it.
+ * The steps above remain the fallback. See `lib/ath-movil/button/`.
+ *
  * Shared by client and server, so nothing here may import server code.
  */
 
@@ -27,6 +32,8 @@ export type AthMovilAccount = {
   path: string;
   /** Public URL of the account's QR code; absent without one. */
   qrUrl?: string;
+  /** Has Payment Button keys: runners are asked for the money in their app. */
+  automatic: boolean;
 };
 
 /** Public bucket holding the QR codes, uploaded as-is from the admin page. */
@@ -61,12 +68,14 @@ export function toAthMovilAccount(row: {
   label: string;
   path: string;
   qr_path: string | null;
+  button_enabled?: boolean;
 }): AthMovilAccount {
   return {
     id: row.id,
     label: row.label,
     path: row.path,
     qrUrl: athMovilQrUrl(row.qr_path),
+    automatic: row.button_enabled === true,
   };
 }
 
@@ -88,3 +97,25 @@ export function paymentCode(registrationId: string): string {
 
 /** How long runners are told verification can take. */
 export const REVIEW_HOURS = 48;
+
+/** The smallest and largest payment the Payment Button takes, in dollars. */
+export const BUTTON_MIN_AMOUNT = 1;
+export const BUTTON_MAX_AMOUNT = 1500;
+
+/** Seconds the runner has to approve a payment in their app: ATH Móvil's most. */
+export const BUTTON_TIMEOUT_SECONDS = 600;
+
+/** Whether the Payment Button can ask for this amount. */
+export function buttonTakes(amount: number): boolean {
+  return amount >= BUTTON_MIN_AMOUNT && amount <= BUTTON_MAX_AMOUNT;
+}
+
+/**
+ * The ten digits ATH Móvil knows a phone by, or null: "(787) 555-0148",
+ * "787-555-0148" and "+1 787 555 0148" are all "7875550148".
+ */
+export function athMovilPhone(typed: string): string | null {
+  const digits = typed.replace(/\D/g, "");
+  const ten = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+  return /^[2-9][0-9]{9}$/.test(ten) ? ten : null;
+}

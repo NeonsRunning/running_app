@@ -185,6 +185,27 @@ pagar los corredores. Cada organizador elige una de estas cuentas en el paso
 El dueño tiene que ser una cuenta de **organizador**; si no lo es, verás
 *"Esa cuenta no es de organizador"*.
 
+### Pagos automáticos (llaves API)
+
+Con las llaves del **Botón de Pago** de ATH Móvil guardadas, los corredores
+aprueban el pago en su app y quedan confirmados al instante, sin revisión.
+Sin llaves, la cuenta sigue funcionando como siempre (pago a mano y revisión).
+
+1. En la app **ATH Business** de esa cuenta, ve a **Configuración** y copia el
+   **token público** y el **token privado**.
+2. En la cuenta, pulsa **Añadir Llaves API**, pega los dos tokens y pulsa
+   **Guardar Llaves**. La cuenta muestra **Pagos automáticos activos** y el
+   final del token público.
+3. Si aparece *"Llaves guardadas, pero ATH Móvil las rechazó"*, revisa los
+   tokens y guárdalos otra vez.
+
+**Quitar Llaves** vuelve la cuenta al pago a mano. El token privado puede
+hacer reembolsos: se guarda solo en el servidor y no se vuelve a mostrar.
+
+> **🛠 Nota técnica:** tabla `ath_movil_account_keys`, solo para el rol de
+> servicio. Al guardar se suscriben los webhooks de la cuenta a
+> `/api/ath-movil/webhook`. Ver `docs/ath-movil-payment-button.md`.
+
 ### Retirar o restaurar una cuenta
 
 Pulsa **Retirar** para dejar de ofrecer una cuenta. Los eventos que la usaban

@@ -319,6 +319,29 @@ horas**. Cuando se confirme, te llegará el número de dorsal por correo.
 confirmó"* y, al volver a la inscripción, verás un aviso para pagar de nuevo.
 Si se te cobró, escríbenos con tu recibo.
 
+### Pago automático con ATH Móvil
+
+En los eventos cuya cuenta de ATH Móvil tiene el pago automático activo, el
+paso 4 no pide referencia:
+
+1. Escribe el **teléfono de ATH Móvil** (10 dígitos) y pulsa **Enviar a Mi
+   ATH Móvil**.
+2. Te llega una notificación en la app de ATH Móvil. Ábrela y **aprueba** el
+   pago antes de que se acabe el tiempo (10 minutos).
+3. La página se actualiza sola y verás tu inscripción confirmada, con tu
+   dorsal. No hay que esperar revisión.
+
+Si el pago se cancela o vence, no se cobra nada: puedes enviarlo otra vez o
+pulsar **Paga a mano desde la app** para usar los pasos de arriba. Si cierras
+la página después de aprobarlo, tu inscripción se confirma igual en menos de
+un minuto y te llega el correo.
+
+> **🛠 Nota técnica:** `startAthMovilButtonPaymentAction` y
+> `checkAthMovilButtonPaymentAction` (`lib/events/registrations.ts`), con la
+> lógica en `lib/ath-movil/button/payments.ts`. Si el pago llega pero no puede
+> confirmar la inscripción (cupo lleno, inscripción cerrada, pago duplicado),
+> se reembolsa automáticamente por la API de ATH Móvil y se avisa por correo.
+
 > **🛠 Nota técnica:** `submitAthMovilPaymentAction` guarda la referencia y
 > notifica al organizador (correo *Pago por ATH Móvil por revisar*). Lo aprueba
 > el organizador del evento desde su página o un administrador desde

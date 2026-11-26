@@ -20,6 +20,10 @@
 export type CriticalCode =
   /** A Stripe refund failed; the runner is still charged. */
   | "REFUND_FAILED"
+  /** An ATH Móvil refund failed or could not be tried; the runner is still charged. */
+  | "ATH_MOVIL_REFUND_FAILED"
+  /** An ATH Móvil payment was approved but could not be checked for too long. */
+  | "ATH_MOVIL_PAYMENT_STUCK"
   /** A runner's bank disputed a payment; it needs answering in Stripe. */
   | "PAYMENT_DISPUTED"
   /** An outbox email used up its retries and will not be sent. */

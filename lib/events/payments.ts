@@ -100,7 +100,18 @@ async function refund(
       ([name, value]) =>
         name.toLowerCase() === "idempotent-replayed" && value === "true",
     );
-    if (!replayed) await schedulePaymentRefundedEmail(intent, reason);
+    if (!replayed) {
+      await schedulePaymentRefundedEmail(
+        {
+          id: intent.id,
+          email: intent.receipt_email,
+          eventId: intent.metadata?.event_id,
+          runnerId: intent.metadata?.runner_id,
+          amount: intent.amount_received / 100,
+        },
+        reason,
+      );
+    }
     return true;
   } catch (err) {
     // Refunded already — by an earlier call whose idempotency key has since

@@ -3,6 +3,11 @@
 import { revalidatePath } from "next/cache";
 import type Stripe from "stripe";
 import { MAX_REFERENCE_LENGTH, paymentCode } from "@/lib/ath-movil/config";
+import {
+  closeOpenButtonPayments,
+  startButtonPayment,
+  syncButtonPayment,
+} from "@/lib/ath-movil/button/payments";
 import { scheduleReviewRequestedEmail } from "@/lib/email/review-requested";
 import { getStripe, hasStripeEnv, toCents } from "@/lib/stripe/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -34,7 +39,11 @@ import { SHIRT_SIZES, isOneOf } from "./vocabulary";
  * way; `submitAthMovilPaymentAction` then records the reference from their
  * ATH Móvil receipt and holds the spot until the organizer or a platform
  * admin finds the payment in the event's ATH Móvil Business account and
- * approves it (see `lib/ath-movil/config.ts`).
+ * approves it (see `lib/ath-movil/config.ts`). When the event's account has
+ * Payment Button keys, `startAthMovilButtonPaymentAction` asks ATH Móvil for
+ * the money instead, and `checkAthMovilButtonPaymentAction` confirms the
+ * sign-up once the runner approves it in their app; the hand-sent flow is
+ * the fallback (see `lib/ath-movil/button/payments.ts`).
  *
  * On a race that takes children, the adult can add up to three to the same
  * sign-up, or sign up only them (`racing: false`). They are part of the one
@@ -144,6 +153,30 @@ export type AthMovilResult =
   /** A card payment for this sign-up went through first. */
   | { ok: true; confirmed: ConfirmedSignUp }
   | { ok: false; error: string };
+
+export type AthMovilButtonStart =
+  /** Pushed to the runner's phone: follow it with `checkAthMovilButtonPaymentAction`. */
+  | { ok: true; ecommerceId: string; expiresAt: string }
+  /** An earlier payment for this sign-up went through. */
+  | { ok: true; confirmed: ConfirmedSignUp }
+  /**
+   * Not pushed. `fallback`: the runner should send it by hand instead.
+   * `error`, when there is one, is a key under `register.errors`.
+   */
+  | { ok: false; fallback?: boolean; error?: string };
+
+export type AthMovilButtonCheck =
+  | { state: "waiting"; expiresAt: string }
+  | { state: "confirmed"; confirmed: ConfirmedSignUp }
+  /** Turned down, timed out or withdrawn; no money moved. */
+  | { state: "ended"; reason: "cancelled" | "expired" | "failed" }
+  /** Paid, but no sign-up came of it. A key under `register.errors`. */
+  | { state: "failed"; error: string }
+  /** Could not be checked just now; ask again. */
+  | { state: "unknown" };
+
+/** The shape of an ATH Móvil `ecommerceId`. */
+const ECOMMERCE_ID = /^[A-Za-z0-9-]{1,100}$/;
 
 /** PaymentIntent states the runner can still pay from. */
 const PAYABLE = new Set<string>([
@@ -713,6 +746,15 @@ export async function submitAthMovilPaymentAction(
     }
   }
 
+  // A payment pushed to the runner's phone earlier is withdrawn first, or
+  // confirms the sign-up if they approved it after all.
+  const pushed = await closeOpenButtonPayments(registrationId);
+  if (pushed.state === "confirmed") {
+    revalidatePath("/", "layout");
+    return { ok: true, confirmed: await confirmedSignUp(supabase, pushed.registration) };
+  }
+  if (pushed.state === "busy") return { ok: false, error: "paymentProcessing" };
+
   const { data: submitted, error } = await supabase.rpc(
     "submit_ath_movil_payment",
     { p_registration_id: registrationId, p_reference: ref },
@@ -756,4 +798,122 @@ export async function submitAthMovilPaymentAction(
       path: account?.path ?? "",
     },
   };
+}
+
+/**
+ * Ask ATH Móvil to push the payment for the runner's held sign-up to their
+ * phone. Falls back — `{ ok: false, fallback: true }` — when the event's
+ * account has no Payment Button keys, the amount is outside what the button
+ * takes, or ATH Móvil would not open it: the runner then sends it by hand.
+ */
+export async function startAthMovilButtonPaymentAction(
+  registrationId: string,
+  phone: string,
+): Promise<AthMovilButtonStart> {
+  if (!UUID.test(registrationId)) return { ok: false, error: "registrationFailed" };
+  if (typeof phone !== "string" || phone.length > 30) {
+    return { ok: false, error: "athMovilPhoneInvalid" };
+  }
+
+  const supabase = await createClient();
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return { ok: false, error: "sessionExpired" };
+
+  // Each one sends a notification to whatever phone was typed.
+  const allowed = await withinLimits([
+    {
+      action: "ath-movil-button:user",
+      who: userData.user.id,
+      limit: LIMITS.athMovilButtonPerUser,
+    },
+  ]);
+  if (!allowed) return { ok: false, error: "rateLimited" };
+
+  const started = await startButtonPayment({
+    registrationId,
+    runnerId: userData.user.id,
+    phone,
+  });
+  if (!started.ok) return started;
+  if ("confirmed" in started) {
+    revalidatePath("/", "layout");
+    return { ok: true, confirmed: await confirmedSignUp(supabase, started.confirmed) };
+  }
+  return started;
+}
+
+/**
+ * Where the runner's pushed payment stands, moving it along on the way: once
+ * they approve it, this takes the money and confirms the sign-up. The payment
+ * step calls it every few seconds while it waits.
+ */
+export async function checkAthMovilButtonPaymentAction(
+  ecommerceId: string,
+): Promise<AthMovilButtonCheck> {
+  const supabase = await createClient();
+  const owned = await ownButtonPayment(supabase, ecommerceId);
+  if (!owned) return { state: "ended", reason: "failed" };
+
+  return toCheck(supabase, await syncButtonPayment(ecommerceId));
+}
+
+/**
+ * The runner gave up waiting: withdraw the pushed payment. If they approved
+ * it in the meantime, the sign-up is confirmed instead.
+ */
+export async function cancelAthMovilButtonPaymentAction(
+  ecommerceId: string,
+): Promise<AthMovilButtonCheck> {
+  const supabase = await createClient();
+  const owned = await ownButtonPayment(supabase, ecommerceId);
+  if (!owned?.registration_id) return { state: "ended", reason: "cancelled" };
+
+  const closed = await closeOpenButtonPayments(owned.registration_id);
+  if (closed.state === "confirmed") {
+    revalidatePath("/", "layout");
+    return {
+      state: "confirmed",
+      confirmed: await confirmedSignUp(supabase, closed.registration),
+    };
+  }
+  // Still going: show where it stands rather than claim it was withdrawn.
+  if (closed.state === "busy") return toCheck(supabase, await syncButtonPayment(ecommerceId));
+  return { state: "ended", reason: "cancelled" };
+}
+
+/** The pushed payment, if it is the signed-in runner's. */
+async function ownButtonPayment(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  ecommerceId: string,
+): Promise<{ registration_id: string | null } | null> {
+  if (typeof ecommerceId !== "string" || !ECOMMERCE_ID.test(ecommerceId)) return null;
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return null;
+  // Service role: runners cannot read the payments table.
+  const { data } = await createAdminClient()
+    .from("ath_movil_button_payments")
+    .select("registration_id, runner_id")
+    .eq("ecommerce_id", ecommerceId)
+    .maybeSingle();
+  return data && data.runner_id === userData.user.id ? data : null;
+}
+
+async function toCheck(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  outcome: Awaited<ReturnType<typeof syncButtonPayment>>,
+): Promise<AthMovilButtonCheck> {
+  switch (outcome.state) {
+    case "confirmed":
+      revalidatePath("/", "layout");
+      return {
+        state: "confirmed",
+        confirmed: await confirmedSignUp(supabase, outcome.registration),
+      };
+    case "refunded":
+      return { state: "failed", error: outcome.error };
+    case "cancelled":
+      return { state: "failed", error: "registrationCancelled" };
+    default:
+      return outcome;
+  }
 }
