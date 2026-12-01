@@ -448,7 +448,9 @@
       "tooManyChildren": "Puedes inscribir hasta 3 menores en una carrera.",
       "childrenRequired": "Añade al menos a un menor, o inscríbete tú también.",
       "childAgeNotEligible": "La edad de un menor el día de la carrera está fuera de los límites. Los menores tienen menos de 18 años y al menos la edad mínima de la carrera.",
-      "guardianUnderage": "Tienes que tener 18 años o más el día de la carrera para inscribir a menores."
+      "guardianUnderage": "Tienes que tener 18 años o más el día de la carrera para inscribir a menores.",
+      "athMovilPhoneInvalid": "Escribe los 10 dígitos del teléfono de tu ATH Móvil, como 787-555-0148.",
+      "athMovilButtonFailed": "ATH Móvil no pudo iniciar el pago en este momento. Todavía puedes enviarlo tú desde la app; los pasos están abajo."
     },
     "confirmToastTitle": "¡Ya estás dentro!",
     "confirmToastBody": "Dorsal n.º 1048 confirmado para {event}.",
@@ -616,7 +618,29 @@
       "pendingTitle": "Ya casi",
       "pendingBody": "Recibimos los datos de tu pago por ATH Móvil y tu puesto está guardado. La verificación puede tardar hasta {hours} horas; te enviaremos tu número de corredor a {email} en cuanto se confirme.",
       "amountSent": "Cantidad",
-      "pendingHelp": "¿Enviaste otra cantidad o algo no cuadra? Escríbenos con tu recibo de ATH Móvil y lo resolvemos."
+      "pendingHelp": "¿Enviaste otra cantidad o algo no cuadra? Escríbenos con tu recibo de ATH Móvil y lo resolvemos.",
+      "button": {
+        "body": "Te enviaremos la solicitud de pago directo a tu app de ATH Móvil. Apruébala allí y tu inscripción queda confirmada al instante.",
+        "intro": "Escribe el teléfono de tu ATH Móvil. Recibirás una notificación para pagarle a {business}.",
+        "phone": "Teléfono de ATH Móvil",
+        "phoneHint": "10 dígitos. La solicitud de pago llega a este teléfono.",
+        "submit": "Enviar a Mi ATH Móvil",
+        "submitShort": "Enviar a ATH Móvil",
+        "waitingTitle": "Aprueba el pago en ATH Móvil",
+        "waitingBody": "Abre la app de ATH Móvil en tu teléfono y aprueba el pago de {amount} a {business}. Deja esta página abierta: se actualiza sola en cuanto lo apruebes.",
+        "timeLeft": "Tiempo para aprobarlo:",
+        "cancel": "Cancelar y Pagar de Otra Forma",
+        "cancelling": "Cancelando…",
+        "ended": {
+          "cancelled": "El pago se canceló y no se cobró nada. Envíalo otra vez o paga de otra forma.",
+          "expired": "La solicitud de pago venció antes de que la aprobaras y no se cobró nada. Envíala otra vez o paga de otra forma.",
+          "failed": "El pago no se completó. Envíalo otra vez o paga de otra forma.",
+          "slow": "Aún no tenemos respuesta de ATH Móvil. Si aprobaste el pago, confirmaremos tu inscripción y te escribiremos en cuanto llegue; no tienes que pagar otra vez."
+        },
+        "manualPre": "¿Prefieres enviarlo tú?",
+        "manualLink": "Paga a mano desde la app",
+        "backToApp": "← Mejor recibe la solicitud de pago en tu app de ATH Móvil"
+      }
     },
     "children": {
       "title": "Menores",
@@ -2664,12 +2688,37 @@
       "saveFailed": "Algo salió mal. Inténtalo de nuevo en un momento.",
       "ownerNotFound": "Ninguna cuenta tiene ese usuario.",
       "ownerNotOrganizer": "Esa cuenta no es de organizador, así que no podría aprobar pagos.",
-      "ownerUnconfirmed": "Busca el usuario y verifica el nombre antes de guardar."
+      "ownerUnconfirmed": "Busca el usuario y verifica el nombre antes de guardar.",
+      "tokenInvalid": "Pega el token tal como aparece en ATH Business, sin espacios."
     },
     "ownerLookup": "Buscar",
     "ownerLooking": "Buscando…",
     "ownerFound": "Se asignará a {name} (@{handle}).",
-    "ownerCurrent": "Asignada a {name} (@{handle})."
+    "ownerCurrent": "Asignada a {name} (@{handle}).",
+    "keys": {
+      "on": "Pagos automáticos activos",
+      "off": "Pagos automáticos apagados",
+      "onBody": "Los corredores aprueban el pago en su app y quedan confirmados al instante. Llaves guardadas: token público {hint}.",
+      "offBody": "Los corredores envían el pago a mano y alguien lo revisa. Añade las llaves del Botón de Pago de la cuenta para confirmar los pagos automáticamente.",
+      "add": "Añadir Llaves API",
+      "addAria": "Añadir llaves API para {label}",
+      "replace": "Cambiar Llaves",
+      "replaceAria": "Cambiar las llaves API de {label}",
+      "remove": "Quitar Llaves",
+      "removeAria": "Quitar las llaves API de {label}",
+      "removeConfirm": "¿Quitar las llaves API de {label}? Los corredores volverán a enviar el pago a mano.",
+      "formTitle": "Llaves API de {label}",
+      "formHint": "Las dos están en la app de ATH Business, en Configuración. La llave privada puede hacer reembolsos: se guarda solo en el servidor y no se vuelve a mostrar.",
+      "publicToken": "Token público",
+      "privateToken": "Token privado",
+      "save": "Guardar Llaves",
+      "savedTitle": "Llaves guardadas",
+      "savedBody": "Quienes paguen a {label} ahora aprueban el pago en su app.",
+      "removedTitle": "Llaves quitadas",
+      "removedBody": "Quienes paguen a {label} vuelven a enviar el pago a mano.",
+      "webhookFailedTitle": "Llaves guardadas, pero ATH Móvil las rechazó",
+      "webhookFailedBody": "ATH Móvil no aceptó estas llaves al configurar sus notificaciones. Revisa los dos tokens en la app de ATH Business y guárdalos otra vez; los pagos pueden fallar hasta entonces."
+    }
   },
   "adminUsers": {
     "metaTitle": "Usuarios",

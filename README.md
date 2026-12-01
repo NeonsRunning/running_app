@@ -433,6 +433,50 @@ select id from auth.users where email = 'someone@example.com';
 A card payment that lands for a sign-up whose ATH Móvil payment is already
 under review is refunded automatically.
 
+### Automatic ATH Móvil payments (Payment Button)
+
+An account with Evertec's Payment Button API keys on file is paid without a
+review: the payment step asks for the runner's ATH Móvil phone number,
+ATH Móvil pushes the payment to their app, and the sign-up is confirmed as
+soon as they approve it. Everything above stays as the fallback — accounts
+without keys, totals outside $1–$1,500, ATH Móvil refusing to open the
+payment, or a runner who taps **Pay from the app by hand**.
+
+```
+lib/ath-movil/button/api.ts          Evertec's REST API: open, find, authorize, cancel, refund
+lib/ath-movil/button/payments.ts     the state machine: start, sync, settle, refund, sweep
+app/api/ath-movil/webhook            ATH Móvil's notifications (unsigned: only a prompt to sync)
+app/api/cron/ath-movil-sweep         pg_cron, each minute while a payment is open
+components/admin/ath-movil-keys.tsx  keys on /admin/payments/accounts
+supabase/migrations/20261223120000_ath_movil_payment_button.sql
+```
+
+1. **Keys.** An admin pastes the account's public and private token (ATH
+   Business app → Settings) at `/admin/payments/accounts`. They go to
+   `ath_movil_account_keys`, which only the service role can read; a trigger
+   sets `ath_movil_accounts.button_enabled`. Saving also subscribes the
+   account's webhooks to `/api/ath-movil/webhook` (production HTTPS only),
+   which is the one check of the keys before money moves.
+2. **Pay.** `startAthMovilButtonPaymentAction` opens the payment
+   (`ath_movil_button_payments`, one row per `ecommerceId`). The page then
+   calls `checkAthMovilButtonPaymentAction` every 3 seconds for up to the
+   10-minute timeout.
+3. **Settle.** `syncButtonPayment` asks ATH Móvil where the payment stands:
+   once the runner approves (CONFIRM), it authorizes the payment (claimed in
+   the database so it happens once), then
+   `confirm_ath_movil_button_payment()` assigns the bib. The sign-up is
+   recorded as `payment_method = 'ath_movil'` with ATH Móvil's reference
+   number and `ath_movil_ecommerce_id`, and is never queued for review.
+4. **Refunds.** A paid payment that cannot become a sign-up (sold out,
+   closed, repriced, already sent by hand, a second payment) is refunded
+   through the API and the runner is emailed, as with cards. A failed refund
+   logs `CRITICAL ATH_MOVIL_REFUND_FAILED` and the sweep retries it.
+
+The page, the webhook, the register page (on return) and the sweep all call
+the same `syncButtonPayment`, so a runner who approves and closes the tab is
+still confirmed within a minute. Evertec has **no test environment**; see
+`docs/ath-movil-payment-button.md` for going live.
+
 ## Admin user list
 
 Platform admins see every account at `/admin/users` (**Users** in the account

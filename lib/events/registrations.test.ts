@@ -73,6 +73,11 @@ vi.mock("@/lib/email/review-requested", () => ({
   scheduleReviewRequestedEmail: vi.fn(),
 }));
 vi.mock("./payments", () => ({ settlePayment }));
+vi.mock("@/lib/ath-movil/button/payments", () => ({
+  closeOpenButtonPayments: vi.fn(async () => ({ state: "clear" })),
+  startButtonPayment: vi.fn(),
+  syncButtonPayment: vi.fn(),
+}));
 
 const { startRegistrationPaymentAction } = await import("./registrations");
 type ChildInput = import("./registrations").ChildInput;

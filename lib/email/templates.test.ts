@@ -1,4 +1,3 @@
-import type Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Locale } from "@/lib/i18n/config";
 import type { Email } from "./brevo";
@@ -241,12 +240,13 @@ const result = (status: string) =>
     review_note: "La foto no muestra el tiempo.",
     disqualification_reason: "Atajo en el km 4.",
   }) as any;
-const intent = {
+const refunded = {
   id: "pi_1",
-  receipt_email: "ana@example.test",
-  amount_received: 3500,
-  metadata: { event_id: EVENT.id, runner_id: "user-1" },
-} as unknown as Stripe.PaymentIntent;
+  email: "ana@example.test",
+  amount: 35,
+  eventId: EVENT.id,
+  runnerId: "user-1",
+};
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 /** Distances whose starts did not move. */
@@ -289,7 +289,7 @@ const TEMPLATES: [string, () => Promise<unknown>][] = [
     ["soldOut", "registrationMissing", "amountMismatch", "paymentUnderReview", "duplicate"] as const
   ).map(
     (reason) =>
-      [`payment refunded (${reason})`, () => schedulePaymentRefundedEmail(intent, reason)] as [
+      [`payment refunded (${reason})`, () => schedulePaymentRefundedEmail(refunded, reason)] as [
         string,
         () => Promise<unknown>,
       ],

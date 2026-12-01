@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { isPlatformAdmin } from "@/lib/auth/session";
+import { getUser, isPlatformAdmin } from "@/lib/auth/session";
+import { siteOrigin } from "@/lib/site-url";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -10,7 +11,13 @@ import {
   MAX_LABEL_LENGTH,
   toAthMovilAccount,
 } from "./config";
-import { getOwners, type AthMovilAccountRow, type AthMovilOwner } from "./queries";
+import { subscribeWebhooks } from "./button/api";
+import {
+  getKeyHints,
+  getOwners,
+  type AthMovilAccountRow,
+  type AthMovilOwner,
+} from "./queries";
 
 /**
  * Listing ATH Móvil Business accounts: what organizers pick from in the
@@ -60,7 +67,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const QR_PATH = /^[0-9a-f-]{36}\.(png|jpg|webp)$/;
 const UNIQUE_VIOLATION = "23505";
 
-const COLUMNS = "id, label, path, qr_path, active, owner_id";
+const COLUMNS = "id, label, path, qr_path, active, owner_id, button_enabled";
 
 async function toRow(r: {
   id: string;
@@ -69,13 +76,18 @@ async function toRow(r: {
   qr_path: string | null;
   active: boolean;
   owner_id: string | null;
+  button_enabled: boolean;
 }): Promise<AthMovilAccountRow> {
-  const owners = await getOwners([r.owner_id]);
+  const [owners, hints] = await Promise.all([
+    getOwners([r.owner_id]),
+    r.button_enabled ? getKeyHints([r.id]) : new Map<string, string>(),
+  ]);
   return {
     ...toAthMovilAccount(r),
     qrPath: r.qr_path,
     active: r.active,
     owner: r.owner_id ? (owners.get(r.owner_id) ?? null) : null,
+    keyHint: hints.get(r.id) ?? null,
   };
 }
 
@@ -221,4 +233,129 @@ export async function setAthMovilAccountActiveAction(
 
   revalidatePath("/", "layout");
   return { ok: true, account: await toRow(data) };
+}
+
+export type KeysResult =
+  | {
+      ok: true;
+      account: AthMovilAccountRow;
+      /**
+       * Whether ATH Móvil took our webhook listener for the account: also
+       * the one check of the keys before money moves. `skipped` off HTTPS,
+       * which ATH Móvil requires (local development), and on removal.
+       */
+      webhook: "subscribed" | "failed" | "skipped";
+    }
+  | {
+      ok: false;
+      fieldErrors?: Partial<Record<"publicToken" | "privateToken", string>>;
+      error?: "notAdmin" | "saveFailed";
+    };
+
+/** Mirrors the length checks on `ath_movil_account_keys`; tokens have no spaces. */
+const TOKEN = /^\S{1,200}$/;
+
+/**
+ * Put an account's Payment Button keys on file, or replace them: from then
+ * on runners paying into it are asked for the money in their app. Also
+ * points the account's webhooks at /api/ath-movil/webhook.
+ *
+ * The keys are written with the service role into a table nobody else can
+ * read; they never come back to the browser.
+ */
+export async function saveAthMovilKeysAction(
+  accountId: string,
+  publicToken: string,
+  privateToken: string,
+): Promise<KeysResult> {
+  if (typeof accountId !== "string" || !UUID.test(accountId)) {
+    return { ok: false, error: "saveFailed" };
+  }
+  const pub = typeof publicToken === "string" ? publicToken.trim() : "";
+  const priv = typeof privateToken === "string" ? privateToken.trim() : "";
+  const fieldErrors: { publicToken?: string; privateToken?: string } = {};
+  if (!TOKEN.test(pub)) fieldErrors.publicToken = "tokenInvalid";
+  if (!TOKEN.test(priv)) fieldErrors.privateToken = "tokenInvalid";
+  if (Object.keys(fieldErrors).length) return { ok: false, fieldErrors };
+
+  if (!(await isPlatformAdmin())) return { ok: false, error: "notAdmin" };
+  const user = await getUser();
+
+  const admin = createAdminClient();
+  const { data: account } = await admin
+    .from("ath_movil_accounts")
+    .select("id")
+    .eq("id", accountId)
+    .maybeSingle();
+  if (!account) return { ok: false, error: "saveFailed" };
+
+  const { error } = await admin.from("ath_movil_account_keys").upsert({
+    account_id: accountId,
+    public_token: pub,
+    private_token: priv,
+    updated_at: new Date().toISOString(),
+    updated_by: user?.id ?? null,
+  });
+  if (error) {
+    console.error("Saving the ATH Móvil keys failed:", error.message);
+    return { ok: false, error: "saveFailed" };
+  }
+
+  let webhook: "subscribed" | "failed" | "skipped" = "skipped";
+  const origin = await siteOrigin().catch(() => "");
+  if (origin.startsWith("https://")) {
+    try {
+      await subscribeWebhooks({
+        publicToken: pub,
+        privateToken: priv,
+        listenerURL: `${origin}/api/ath-movil/webhook`,
+      });
+      webhook = "subscribed";
+    } catch (err) {
+      console.error(
+        "Subscribing the ATH Móvil webhook failed:",
+        err instanceof Error ? err.message : err,
+      );
+      webhook = "failed";
+    }
+  }
+
+  return finishKeys(accountId, webhook);
+}
+
+/**
+ * Take an account's keys off file: runners go back to sending the money by
+ * hand. Payments already pushed with them can no longer be checked; the
+ * sweep marks them failed once they expire.
+ */
+export async function removeAthMovilKeysAction(accountId: string): Promise<KeysResult> {
+  if (typeof accountId !== "string" || !UUID.test(accountId)) {
+    return { ok: false, error: "saveFailed" };
+  }
+  if (!(await isPlatformAdmin())) return { ok: false, error: "notAdmin" };
+
+  const { error } = await createAdminClient()
+    .from("ath_movil_account_keys")
+    .delete()
+    .eq("account_id", accountId);
+  if (error) {
+    console.error("Removing the ATH Móvil keys failed:", error.message);
+    return { ok: false, error: "saveFailed" };
+  }
+  return finishKeys(accountId, "skipped");
+}
+
+async function finishKeys(
+  accountId: string,
+  webhook: "subscribed" | "failed" | "skipped",
+): Promise<KeysResult> {
+  const { data } = await createAdminClient()
+    .from("ath_movil_accounts")
+    .select(COLUMNS)
+    .eq("id", accountId)
+    .maybeSingle();
+  if (!data) return { ok: false, error: "saveFailed" };
+  // The payment step reads `button_enabled`.
+  revalidatePath("/", "layout");
+  return { ok: true, account: await toRow(data), webhook };
 }

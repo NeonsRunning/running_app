@@ -19,6 +19,16 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
+/** Where an ATH Móvil Payment Button payment stands; see lib/ath-movil/button. */
+export type AthMovilButtonStatus =
+  | "open"
+  | "confirm"
+  | "authorizing"
+  | "completed"
+  | "cancelled"
+  | "expired"
+  | "failed";
+
 export type Database = {
   public: {
     Tables: {
@@ -496,6 +506,8 @@ export type Database = {
           payment_rejections: number;
           /** The ATH Móvil account the runner was told to pay. */
           ath_movil_account_id: string | null;
+          /** The ATH Móvil Payment Button payment that confirmed it, if one did. */
+          ath_movil_ecommerce_id: string | null;
           /** Set when the organizer or an admin took the runner off the event. */
           cancelled_at: string | null;
           cancelled_by: string | null;
@@ -675,6 +687,8 @@ export type Database = {
           active: boolean;
           /** Who holds the business app; may approve payments into it. */
           owner_id: string | null;
+          /** Has Payment Button keys on file; kept by a trigger. */
+          button_enabled: boolean;
           created_at: string;
         };
         Insert: {
@@ -702,6 +716,89 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      /** Payment Button API keys of an account. Service role only. */
+      ath_movil_account_keys: {
+        Row: {
+          account_id: string;
+          public_token: string;
+          private_token: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          account_id: string;
+          public_token: string;
+          private_token: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          public_token?: string;
+          private_token?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ath_movil_account_keys_account_id_fkey";
+            columns: ["account_id"];
+            isOneToOne: true;
+            referencedRelation: "ath_movil_accounts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      /** Payments opened with the ATH Móvil Payment Button. Service role only. */
+      ath_movil_button_payments: {
+        Row: {
+          ecommerce_id: string;
+          registration_id: string | null;
+          event_id: string | null;
+          runner_id: string | null;
+          email: string | null;
+          account_id: string;
+          amount: number;
+          auth_token: string;
+          status: AthMovilButtonStatus;
+          expires_at: string;
+          authorizing_at: string | null;
+          reference_number: string | null;
+          paid_total: number | null;
+          completed_at: string | null;
+          settled_at: string | null;
+          refund_reason: string | null;
+          refunding_at: string | null;
+          refunded_at: string | null;
+          refund_reference: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          ecommerce_id: string;
+          registration_id?: string | null;
+          event_id?: string | null;
+          runner_id?: string | null;
+          email?: string | null;
+          account_id: string;
+          amount: number;
+          auth_token: string;
+          status?: AthMovilButtonStatus;
+          expires_at: string;
+        };
+        Update: {
+          status?: AthMovilButtonStatus;
+          authorizing_at?: string | null;
+          reference_number?: string | null;
+          paid_total?: number | null;
+          completed_at?: string | null;
+          settled_at?: string | null;
+          refund_reason?: string | null;
+          refunding_at?: string | null;
+          refunded_at?: string | null;
+          refund_reference?: string | null;
+        };
+        Relationships: [];
       };
       saved_events: {
         Row: {
@@ -1057,6 +1154,10 @@ export type Database = {
           p_payment_intent_id: string;
           p_amount_cents: number;
         };
+        Returns: Database["public"]["Tables"]["registrations"]["Row"];
+      };
+      confirm_ath_movil_button_payment: {
+        Args: { p_ecommerce_id: string };
         Returns: Database["public"]["Tables"]["registrations"]["Row"];
       };
       cancel_unpaid_registration: {

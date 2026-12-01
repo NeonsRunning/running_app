@@ -36,7 +36,7 @@ const EVENT_COLUMNS = `
   *,
   event_categories (*),
   organizer:profiles!events_organizer_id_fkey (id, full_name, bio, created_at),
-  ath_movil_account:ath_movil_accounts!events_ath_movil_account_id_fkey (id, label, path, qr_path, active)
+  ath_movil_account:ath_movil_accounts!events_ath_movil_account_id_fkey (id, label, path, qr_path, active, button_enabled)
 `;
 
 type EventRow = Tables<"events"> & {
@@ -47,7 +47,7 @@ type EventRow = Tables<"events"> & {
   > | null;
   ath_movil_account: Pick<
     Tables<"ath_movil_accounts">,
-    "id" | "label" | "path" | "qr_path" | "active"
+    "id" | "label" | "path" | "qr_path" | "active" | "button_enabled"
   > | null;
 };
 

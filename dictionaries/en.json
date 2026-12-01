@@ -448,7 +448,9 @@
       "tooManyChildren": "You can register up to 3 children for a race.",
       "childrenRequired": "Add at least one child, or register yourself too.",
       "childAgeNotEligible": "A child’s age on race day is outside this race’s limits. Children are under 18 and at least the race’s minimum age.",
-      "guardianUnderage": "You must be 18 or older on race day to register children."
+      "guardianUnderage": "You must be 18 or older on race day to register children.",
+      "athMovilPhoneInvalid": "Enter the 10-digit phone number your ATH Móvil is on, like 787-555-0148.",
+      "athMovilButtonFailed": "ATH Móvil couldn’t start the payment right now. You can still send it from the app yourself — the steps are below."
     },
     "confirmToastTitle": "You're in!",
     "confirmToastBody": "Bib #1048 confirmed for {event}.",
@@ -616,7 +618,29 @@
       "pendingTitle": "Almost there",
       "pendingBody": "We received your ATH Móvil payment details and your spot is held. Allow up to {hours} hours for us to verify the payment; we’ll email your bib to {email} as soon as it’s confirmed.",
       "amountSent": "Amount",
-      "pendingHelp": "Paid a different amount, or something looks wrong? Contact us with your ATH Móvil receipt and we’ll sort it out."
+      "pendingHelp": "Paid a different amount, or something looks wrong? Contact us with your ATH Móvil receipt and we’ll sort it out.",
+      "button": {
+        "body": "We’ll send the payment request straight to your ATH Móvil app. Approve it there and your registration is confirmed right away.",
+        "intro": "Enter the phone number your ATH Móvil is on. You’ll get a notification to pay {business}.",
+        "phone": "ATH Móvil phone number",
+        "phoneHint": "10 digits. The payment request goes to this phone.",
+        "submit": "Send to My ATH Móvil",
+        "submitShort": "Send to ATH Móvil",
+        "waitingTitle": "Approve the payment in ATH Móvil",
+        "waitingBody": "Open the ATH Móvil app on your phone and approve the {amount} payment to {business}. Keep this page open — it updates on its own once you approve.",
+        "timeLeft": "Time left to approve:",
+        "cancel": "Cancel and Pay Another Way",
+        "cancelling": "Cancelling…",
+        "ended": {
+          "cancelled": "The payment was cancelled and no money was taken. Send it again, or pay another way.",
+          "expired": "The payment request expired before it was approved, and no money was taken. Send it again, or pay another way.",
+          "failed": "The payment didn’t go through. Send it again, or pay another way.",
+          "slow": "We haven’t heard back from ATH Móvil yet. If you approved the payment, we’ll confirm your registration and email you as soon as it arrives — there’s no need to pay again."
+        },
+        "manualPre": "Prefer to send it yourself?",
+        "manualLink": "Pay from the app by hand",
+        "backToApp": "← Get the payment request in your ATH Móvil app instead"
+      }
     },
     "children": {
       "title": "Children",
@@ -2664,12 +2688,37 @@
       "saveFailed": "Something went wrong — try again in a moment.",
       "ownerNotFound": "No account has that handle.",
       "ownerNotOrganizer": "That account isn’t an organizer, so it couldn’t approve payments.",
-      "ownerUnconfirmed": "Look up the handle and check the name before saving."
+      "ownerUnconfirmed": "Look up the handle and check the name before saving.",
+      "tokenInvalid": "Paste the token exactly as ATH Business shows it, with no spaces."
     },
     "ownerLookup": "Look Up",
     "ownerLooking": "Looking up…",
     "ownerFound": "Will be assigned to {name} (@{handle}).",
-    "ownerCurrent": "Assigned to {name} (@{handle})."
+    "ownerCurrent": "Assigned to {name} (@{handle}).",
+    "keys": {
+      "on": "Automatic payments on",
+      "off": "Automatic payments off",
+      "onBody": "Runners approve the payment in their app and are confirmed right away. Keys on file: public token {hint}.",
+      "offBody": "Runners send the payment by hand and someone reviews it. Add the account’s Payment Button keys to confirm payments automatically.",
+      "add": "Add API Keys",
+      "addAria": "Add API keys for {label}",
+      "replace": "Replace Keys",
+      "replaceAria": "Replace the API keys for {label}",
+      "remove": "Remove Keys",
+      "removeAria": "Remove the API keys for {label}",
+      "removeConfirm": "Remove the API keys for {label}? Runners will go back to sending the payment by hand.",
+      "formTitle": "API keys for {label}",
+      "formHint": "Find both in the ATH Business app under Settings. The private key can issue refunds: it is stored on the server only and never shown again.",
+      "publicToken": "Public token",
+      "privateToken": "Private token",
+      "save": "Save Keys",
+      "savedTitle": "Keys saved",
+      "savedBody": "Runners paying into {label} now approve the payment in their app.",
+      "removedTitle": "Keys removed",
+      "removedBody": "Runners paying into {label} send the payment by hand again.",
+      "webhookFailedTitle": "Keys saved, but ATH Móvil refused them",
+      "webhookFailedBody": "ATH Móvil didn’t accept these keys when we set up its notifications. Check both tokens in the ATH Business app and save them again — payments may fail until then."
+    }
   },
   "adminUsers": {
     "metaTitle": "Users",
