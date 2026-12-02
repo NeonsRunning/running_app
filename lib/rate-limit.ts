@@ -48,6 +48,8 @@ export const LIMITS = {
   athMovilPerUser: { limit: 10, window: "1 hour" },
   /** ATH Móvil payments pushed to a phone; each one notifies that phone. */
   athMovilButtonPerUser: { limit: 10, window: "1 hour" },
+  /** PayPal orders opened, one per click on PayPal's button. */
+  paypalPerUser: { limit: 20, window: "1 hour" },
   /** Deletion requests and withdrawals; each emails the team. */
   deletionPerUser: { limit: 5, window: "1 day" },
   /** Data exports; each reads the whole account. */

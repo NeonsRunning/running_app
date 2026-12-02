@@ -196,6 +196,7 @@ async function composeEmail({
   const k = (key: string) => `emails.registrationConfirmed.${key}`;
   const bib = String(registration.bib ?? "");
   const athMovil = registration.payment_method === "ath_movil";
+  const paypal = registration.payment_method === "paypal";
 
   // The children's medals that ride in the order's shipment.
   const kidMedals = children.filter((c) => c.medalByMail).length;
@@ -267,7 +268,7 @@ async function composeEmail({
     ...(extras.length ? [[t(k("extras")), extras.join(" · ")] as [string, string]] : []),
     ...(mailTo ? [[t(k("mailTo")), mailTo] as [string, string]] : []),
     [
-      t(k(athMovil ? "totalAthMovil" : "total")),
+      t(k(athMovil ? "totalAthMovil" : paypal ? "totalPayPal" : "total")),
       formatMoney(Number(registration.amount), locale),
     ],
   ];
@@ -281,8 +282,8 @@ async function composeEmail({
       : k("intro");
   const intro = t(introKey, { event: event.name });
   const cta = t(k("cta"));
-  // No card receipt follows an ATH Móvil payment; the app keeps its own.
-  const footer = t(k(athMovil ? "footerAthMovil" : "footer"), {
+  // No card receipt follows an ATH Móvil or PayPal payment; each keeps its own.
+  const footer = t(k(athMovil ? "footerAthMovil" : paypal ? "footerPayPal" : "footer"), {
     event: event.name,
   });
 

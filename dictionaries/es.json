@@ -450,7 +450,11 @@
       "childAgeNotEligible": "La edad de un menor el día de la carrera está fuera de los límites. Los menores tienen menos de 18 años y al menos la edad mínima de la carrera.",
       "guardianUnderage": "Tienes que tener 18 años o más el día de la carrera para inscribir a menores.",
       "athMovilPhoneInvalid": "Escribe los 10 dígitos del teléfono de tu ATH Móvil, como 787-555-0148.",
-      "athMovilButtonFailed": "ATH Móvil no pudo iniciar el pago en este momento. Todavía puedes enviarlo tú desde la app; los pasos están abajo."
+      "athMovilButtonFailed": "ATH Móvil no pudo iniciar el pago en este momento. Todavía puedes enviarlo tú desde la app; los pasos están abajo.",
+      "paymentPayPalFailed": "PayPal no pudo iniciar el pago. Inténtalo de nuevo o elige otro método de pago.",
+      "paymentPayPalDeclined": "PayPal rechazó el pago y no se cobró nada. Inténtalo de nuevo con otra fuente de fondos o elige otro método de pago.",
+      "paymentPayPalRepriced": "Tu orden cambió en otra pestaña, así que este pago se canceló y no se cobró nada. Revisa el total y vuelve a pagar.",
+      "paymentPayPalUnconfirmed": "No pudimos confirmar tu pago de PayPal en este momento. No pagues de nuevo — recarga esta página en un minuto para ver tu inscripción."
     },
     "confirmToastTitle": "¡Ya estás dentro!",
     "confirmToastBody": "Dorsal n.º 1048 confirmado para {event}.",
@@ -588,6 +592,8 @@
       "group": "Método de pago",
       "card": "Tarjeta",
       "cardDetail": "Tarjeta de crédito o débito, Apple Pay o Google Pay. Confirmación inmediata.",
+      "paypal": "PayPal",
+      "paypalDetail": "Paga con tu balance de PayPal, tu banco o una tarjeta guardada en PayPal. Confirmación inmediata.",
       "athMovil": "ATH Móvil",
       "athMovilDetail": "Paga desde la app de ATH Móvil. Se verifica manualmente en hasta 48 horas."
     },
@@ -666,6 +672,17 @@
         "categoryFull": "Esa distancia está agotada. Elige otra.",
         "guardianUnderage": "Tienes que tener 18 años o más el día de la carrera para inscribir a menores."
       }
+    },
+    "paypal": {
+      "body": "Paga a través de PayPal: entra a tu cuenta en la ventana de PayPal y aprueba el monto. Nunca vemos tu acceso a PayPal ni los datos de tu tarjeta.",
+      "amount": "Monto a pagar",
+      "instructions": "Haz clic en el botón de PayPal. Tu inscripción se confirma en cuanto apruebes el pago.",
+      "loading": "Cargando PayPal…",
+      "unavailable": "PayPal no cargó. Revisa tu conexión o elige otro método de pago.",
+      "capturing": "Confirmando tu pago con PayPal…",
+      "clearing": "PayPal recibió tu pago y aún lo está acreditando. Tu inscripción se confirma en cuanto se acredite y te enviaremos un email. No tienes que pagar de nuevo.",
+      "useButton": "Usa el botón de PayPal a la izquierda para pagar.",
+      "useButtonShort": "Paga con el botón de PayPal de arriba."
     }
   },
   "emails": {
@@ -697,6 +714,8 @@
       "footer": "Recibes este correo porque te inscribiste en {event} en NEONS RUNNING. El recibo de tu tarjeta llega en un correo aparte.",
       "totalAthMovil": "Total pagado (ATH Móvil)",
       "footerAthMovil": "Recibes este email porque te inscribiste en {event} en NEONS RUNNING. Tu recibo de ATH Móvil está en la app de ATH Móvil.",
+      "totalPayPal": "Total pagado (PayPal)",
+      "footerPayPal": "Recibes este email porque te inscribiste en {event} en NEONS RUNNING. PayPal te envía tu recibo en un email aparte.",
       "preheaderGuardian": "Los menores que inscribiste están dentro. Aquí tienes sus números y los detalles de la carrera.",
       "introWithChildren": "Tu inscripción en {event} está confirmada, y la de los menores que inscribiste también. Guarda este correo para el día de la carrera.",
       "introGuardian": "La inscripción de los menores en {event} está confirmada. Guarda este correo para el día de la carrera: tiene sus números de corredor.",
@@ -2026,8 +2045,8 @@
     "athMovilAccountOff": "No aceptar ATH Móvil",
     "athMovilAccountRetired": "retirada",
     "cardPayments": {
-      "title": "Aceptar pagos con tarjeta",
-      "detail": "Los corredores pueden pagar con tarjeta al inscribirse, a través de Stripe. Desactívalo si la carrera solo acepta ATH Móvil. Cambiarlo solo aplica a los pagos que se inicien después."
+      "title": "Aceptar pagos con tarjeta y PayPal",
+      "detail": "Los corredores pueden pagar con tarjeta a través de Stripe, o con PayPal, al inscribirse. Desactívalo si la carrera solo acepta ATH Móvil. Cambiarlo solo aplica a los pagos que se inicien después."
     },
     "sale": {
       "title": "Poner este evento en oferta",
@@ -2129,6 +2148,7 @@
     "methodLabel": "Método",
     "methodAll": "Todos los métodos",
     "methodStripe": "Tarjeta",
+    "methodPayPal": "PayPal",
     "methodAthMovil": "ATH Móvil",
     "sortLabel": "Ordenar por",
     "sortOptions": {
@@ -2197,8 +2217,8 @@
       "salesTaxDetail": "Cobrado en pagos conservados",
       "donations": "Donativos",
       "donationsDetail": "Aportes de los corredores, en pagos conservados",
-      "byMethod": "Tarjeta · ATH Móvil",
-      "byMethodDetail": "Tarjeta {card} ({cardCount}) · ATH Móvil {ath} ({athCount})"
+      "byMethod": "Tarjeta · PayPal · ATH Móvil",
+      "byMethodDetail": "Tarjeta {card} ({cardCount}) · PayPal {paypal} ({paypalCount}) · ATH Móvil {ath} ({athCount})"
     },
     "applying": "Aplicando…",
     "loading": "Actualizando resultados…",
@@ -2488,6 +2508,7 @@
     "searchAria": "Buscar inscripciones",
     "exportCsv": "Exportar CSV",
     "card": "Tarjeta",
+    "paypal": "PayPal",
     "athMovil": "ATH Móvil",
     "remove": "Eliminar",
     "working": "Procesando…",

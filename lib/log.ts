@@ -26,6 +26,10 @@ export type CriticalCode =
   | "ATH_MOVIL_PAYMENT_STUCK"
   /** A runner's bank disputed a payment; it needs answering in Stripe. */
   | "PAYMENT_DISPUTED"
+  /** A PayPal refund failed or could not be tried; the runner is still charged. */
+  | "PAYPAL_REFUND_FAILED"
+  /** A runner opened a PayPal dispute; it needs answering in PayPal's Resolution Center. */
+  | "PAYPAL_PAYMENT_DISPUTED"
   /** An outbox email used up its retries and will not be sent. */
   | "EMAIL_GAVE_UP"
   /** Brevo did not answer in time: an email may not have gone, and is not retried. */

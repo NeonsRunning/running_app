@@ -126,7 +126,9 @@ export function PaymentHistoryTable({
                   ? t("adminPaymentHistory.methodAthMovil")
                   : row.method === "stripe"
                     ? t("adminPaymentHistory.methodStripe")
-                    : "—"}
+                    : row.method === "paypal"
+                      ? t("adminPaymentHistory.methodPayPal")
+                      : "—"}
               </td>
               <td
                 translate="no"

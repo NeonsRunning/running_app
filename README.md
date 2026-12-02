@@ -385,6 +385,13 @@ dumps hold runners' personal data and the screenshots can show where they
 live, so keep the folder off shared or synced drives. Nothing schedules it;
 run it by hand or from Task Scheduler.
 
+## Turning payments on
+
+Card (Stripe), PayPal and ATH Móvil each switch on once what they need is in
+place: keys in the environment for the first two, accounts set up in the app
+for ATH Móvil. The checklist for each is in
+[`docs/payments-setup.md`](docs/payments-setup.md).
+
 ## ATH Móvil payments
 
 Next to Stripe, runners can pay with ATH Móvil. There is no API behind it: the
@@ -476,6 +483,51 @@ The page, the webhook, the register page (on return) and the sweep all call
 the same `syncButtonPayment`, so a runner who approves and closes the tab is
 still confirmed within a minute. Evertec has **no test environment**; see
 `docs/ath-movil-payment-button.md` for going live.
+
+## PayPal payments
+
+Runners can also pay with PayPal, into the platform's PayPal Business
+account — as card payments go into its Stripe account, and under the same
+organizer switch (`events.accepts_card_payments`, *Accept card and PayPal
+payments* in the publish wizard). Set `PAYPAL_CLIENT_ID`,
+`PAYPAL_CLIENT_SECRET`, `PAYPAL_ENVIRONMENT` and `PAYPAL_WEBHOOK_ID` (see
+`.env.example`). PayPal is offered only with all four set; with any missing,
+checkout carries on without it, so the code can ship before the keys do.
+
+```
+lib/paypal/config.ts                 the environment, and the live-key guard
+lib/paypal/api.ts                    PayPal's REST API: orders, capture, refund, webhook check
+lib/paypal/payments.ts               the state machine: start, sync, settle, refund, sweep
+lib/paypal/records.ts                refunds and disputes made in PayPal, onto the sign-up
+components/register/paypal-payment.tsx   PayPal's button on the payment step
+app/api/paypal/webhook               PayPal's notifications (verified with PayPal)
+app/api/cron/paypal-sweep            pg_cron, each minute while an order needs it
+supabase/migrations/20261224120100_paypal_payments.sql
+```
+
+1. **Order.** Clicking PayPal's button calls `startPayPalOrderAction`, which
+   voids any order opened earlier and opens one for the held sign-up's
+   amount (`paypal_orders`, one row per order id).
+2. **Capture.** The runner approves in PayPal's window; `onApprove` calls
+   `capturePayPalOrderAction`. Nothing is charged before this, so
+   `syncPayPalOrder` first looks at the sign-up and *voids* an order for one
+   already paid another way, cancelled, under ATH Móvil review or repriced —
+   no charge and no refund. Otherwise it claims the order and captures it
+   (`PayPal-Request-Id` makes a second capture a replay).
+3. **Settle.** `confirm_paypal_payment()` assigns the bib and records
+   `payment_method = 'paypal'`, the capture id as `payment_reference` and
+   `paypal_order_id`. A capture PayPal is still clearing (`pending`) is
+   confirmed when `PAYMENT.CAPTURE.COMPLETED` arrives or the sweep finds it.
+4. **Refunds.** What can only be known after capturing — sold out with the
+   hold lapsed, registration closed, a card paid in the same moment — is
+   refunded through the API and the runner is emailed. A failed refund logs
+   `CRITICAL PAYPAL_REFUND_FAILED` and the sweep retries it.
+5. **From PayPal.** A refund made in PayPal, a reversal or a dispute is
+   written onto the sign-up by the webhook, as Stripe's are; refunded in full
+   or lost, the sign-up is cancelled (`cancel_unpaid_paypal_registration()`).
+
+PayPal has a full sandbox; see `docs/paypal-payments.md` for testing and
+going live.
 
 ## Admin user list
 
@@ -581,6 +633,8 @@ CRITICAL {"code":"REFUND_FAILED","message":"A refund failed; the runner is still
 |---|---|
 | `REFUND_FAILED` | Stripe is retrying through the webhook; if it keeps failing, refund the PaymentIntent by hand. |
 | `PAYMENT_DISPUTED` | Answer the dispute in the Stripe dashboard before its deadline. A dispute that is lost cancels the sign-up by itself, as a full refund does. |
+| `PAYPAL_REFUND_FAILED` | The PayPal sweep retries each minute. If it keeps failing, refund the capture by hand in PayPal and set `refunded_at` on its `paypal_orders` row. |
+| `PAYPAL_PAYMENT_DISPUTED` | Answer it in PayPal's Resolution Center before its deadline. A dispute that is lost cancels the sign-up by itself. |
 | `EMAIL_GAVE_UP` | An outbox email failed 8 times; its row in `email_outbox` has the error. |
 | `EMAIL_UNCONFIRMED` | Brevo did not answer an outbox send in time. Look the address up in Brevo's logs; resend only if it is not there. |
 | `EMAIL_NOT_MARKED_SENT` | An outbox email went but its row was not marked; set its `sent_at` by hand, or it goes again in 15 minutes. |
@@ -620,7 +674,7 @@ persistent bottom tab bar.
 
 ## Notes
 
-- Accounts, events, registrations, payments (Stripe and ATH Móvil), results
+- Accounts, events, registrations, payments (Stripe, PayPal and ATH Móvil), results
   and email are real. What is still fixture data, in `lib/data.ts`: the
   `/community` page and the home page's community strip (switched off), and
   `/runners/[id]` for an id that is not a uuid, so the old demo links keep
@@ -632,7 +686,8 @@ persistent bottom tab bar.
   it whenever the waiver's text changes.
 - A live Stripe key (`sk_live_…`) outside a production build switches card
   payments off and logs a warning, so a production `.env` copied to a laptop
-  cannot charge real cards. Use the test pair locally.
+  cannot charge real cards. Use the test pair locally. `PAYPAL_ENVIRONMENT=live`
+  outside production does the same for PayPal.
 - A card payment refunded in full, or lost to a chargeback, cancels the
   sign-up it paid for (`cancel_unpaid_registration()`, from the webhook). A
   partial refund leaves it confirmed.

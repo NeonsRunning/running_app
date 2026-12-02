@@ -69,7 +69,7 @@ beforeEach(() => {
 
 describe("settlePayment", () => {
   it("confirms the registration and schedules the confirmation email", async () => {
-    const row = { id: "reg-1", status: "confirmed", payment_intent_id: "pi_1" };
+    const row = { id: "reg-1", status: "confirmed", payment_intent_id: "pi_1", payment_method: "stripe" };
     rpc.mockResolvedValue({ data: row, error: null });
 
     const result = await settlePayment(intent());
@@ -189,7 +189,7 @@ describe("settlePayment", () => {
   });
 
   it("leaves a cancelled registration alone when its own payment is reported again", async () => {
-    const row = { id: "reg-1", status: "cancelled", payment_intent_id: "pi_1" };
+    const row = { id: "reg-1", status: "cancelled", payment_intent_id: "pi_1", payment_method: "stripe" };
     rpc.mockResolvedValue({ data: row, error: null });
 
     expect(await settlePayment(intent())).toEqual({
@@ -264,7 +264,7 @@ describe("settlePayment", () => {
   });
 
   it("confirms with a charge that has no refund on it", async () => {
-    const row = { id: "reg-1", status: "confirmed", payment_intent_id: "pi_1" };
+    const row = { id: "reg-1", status: "confirmed", payment_intent_id: "pi_1", payment_method: "stripe" };
     chargesRetrieve.mockResolvedValue({ id: "ch_1", amount_refunded: 0 });
     rpc.mockResolvedValue({ data: row, error: null });
 

@@ -490,6 +490,7 @@ al terminar.
 | Método | Dónde se hace | Qué registra la app |
 | --- | --- | --- |
 | **Tarjeta** | Panel de **Stripe** | El webhook guarda el monto reembolsado (lo ves en **Corredores removidos**). Un reembolso **total** (o una disputa que gana el corredor) **cancela la inscripción sola**, salvo que ya tenga un resultado aceptado o descalificado. Los parciales no cambian la inscripción. La app **no** escribe al corredor: avísale tú. |
+| **PayPal** | Cuenta **PayPal Business** de la plataforma (Actividad → el pago → *Reembolsar*) | Igual que con tarjeta: el webhook de PayPal guarda el monto reembolsado, y un reembolso **total**, una reversión o una disputa que pierde la plataforma **cancela la inscripción sola**. Las disputas se responden en el *Centro de resoluciones* de PayPal. La app **no** escribe al corredor: avísale tú. |
 | **ATH Móvil** | App **ATH Móvil Business** | Nada: en **Corredores removidos** aparece como *No registrado*. |
 
 ### Mensajes de contacto

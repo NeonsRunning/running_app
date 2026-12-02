@@ -246,9 +246,16 @@ El **Resumen del pedido** aparece a la derecha en todos los pasos y se actualiza
    - **Tarjeta**: crédito o débito, Apple Pay o Google Pay. Confirmación
      inmediata. Los datos de tu tarjeta van directo a Stripe; NEONS RUNNING
      nunca los ve ni los guarda.
+   - **PayPal**: con tu balance de PayPal, tu banco o una tarjeta guardada en
+     PayPal. Confirmación inmediata. Se ofrece donde la carrera acepta tarjeta.
    - **ATH Móvil**: solo si el organizador lo tiene activo. La verificación es
      manual (ver [2.5](#25-pagar-con-ath-móvil)).
-3. Con tarjeta, escribe los datos y pulsa **Completar inscripción**.
+3. Con tarjeta, escribe los datos y pulsa **Completar inscripción**. Con
+   PayPal, pulsa el botón amarillo de **PayPal**, entra a tu cuenta en la
+   ventana que se abre y aprueba el monto: al volver, la inscripción ya está
+   confirmada. Si cierras la ventana sin aprobar, no se cobra nada. Si PayPal
+   dice que aún está acreditando el pago, no pagues de nuevo: te escribimos
+   cuando se confirme.
 
 > Por lo general, las inscripciones **no son reembolsables** una vez
 > confirmado el pago. Consulta la política de reembolsos enlazada en este paso.
