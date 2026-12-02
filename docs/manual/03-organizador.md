@@ -202,9 +202,11 @@ corredores pagan menos y el evento muestra una insignia **Oferta −N%**.
     (ver el [paso 9](#paso-9--medalla-y-resultados-opciones)).
   - Cambiarlo, o cambiar el precio, solo afecta las inscripciones nuevas: las
     ya pagadas conservan a sus menores y lo que pagaron.
-- **Aceptar pagos con tarjeta**: marcado por defecto. Desmárcalo si la carrera
-  solo acepta ATH Móvil: los corredores ya no ven la opción de tarjeta al
-  pagar y pasan directo a las instrucciones de ATH Móvil. Aplica a los pagos
+- **Aceptar pagos con tarjeta y PayPal**: marcado por defecto. Desmárcalo si
+  la carrera solo acepta ATH Móvil: los corredores ya no ven las opciones de
+  tarjeta ni de PayPal al pagar y pasan directo a las instrucciones de
+  ATH Móvil. (Tarjeta y PayPal van juntos porque ambos cobran a la cuenta de
+  la plataforma.) Aplica a los pagos
   que se inicien después del cambio; un pago con tarjeta que ya estaba abierto
   se acepta igual. El evento necesita al menos una forma de pago: sin tarjeta,
   tienes que elegir una cuenta de ATH Móvil activa o el evento no se guarda.

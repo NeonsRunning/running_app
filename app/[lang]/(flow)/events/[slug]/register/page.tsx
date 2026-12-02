@@ -7,6 +7,7 @@ import {
 import { requireAccount } from "@/lib/auth/session";
 import { reconcilePendingPayment } from "@/lib/events/payments";
 import { reconcileButtonPayments } from "@/lib/ath-movil/button/payments";
+import { reconcilePayPalOrders } from "@/lib/paypal/payments";
 import {
   findEvent,
   getAthMovilStatus,
@@ -61,10 +62,12 @@ export default async function RegisterPage(
   const { user, profile } = await requireAccount(`/events/${slug}/register`);
   // Back from a payment that redirected, or one the payment step never heard
   // back about: confirm it first, so the page opens on the bib.
-  // An ATH Móvil payment approved in the app after the tab was closed, too.
+  // An ATH Móvil payment approved in the app after the tab was closed, too,
+  // and a PayPal order approved in PayPal's window the same way.
   await Promise.all([
     reconcilePendingPayment(user.id, event.id),
     reconcileButtonPayments(user.id, event.id),
+    reconcilePayPalOrders(user.id, event.id),
   ]);
   const [details, existing, athMovil, finish, shirtDesigns] = await Promise.all([
     getProfileDetails(user.id),

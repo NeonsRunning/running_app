@@ -9,6 +9,13 @@ import {
   syncButtonPayment,
 } from "@/lib/ath-movil/button/payments";
 import { scheduleReviewRequestedEmail } from "@/lib/email/review-requested";
+import { paypalClientConfig, type PayPalClientConfig } from "@/lib/paypal/config";
+import {
+  closeOpenPayPalOrders,
+  startPayPalOrder,
+  syncPayPalOrder,
+  type PayPalOutcome,
+} from "@/lib/paypal/payments";
 import { getStripe, hasStripeEnv, toCents } from "@/lib/stripe/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isLocale } from "@/lib/i18n/config";
@@ -44,6 +51,11 @@ import { SHIRT_SIZES, isOneOf } from "./vocabulary";
  * the money instead, and `checkAthMovilButtonPaymentAction` confirms the
  * sign-up once the runner approves it in their app; the hand-sent flow is
  * the fallback (see `lib/ath-movil/button/payments.ts`).
+ *
+ * Or with PayPal, into the platform's PayPal account: on the same held
+ * sign-up, `startPayPalOrderAction` opens an order that PayPal's button shows
+ * the runner, and `capturePayPalOrderAction` takes the money once they
+ * approve it and confirms the sign-up (see `lib/paypal/payments.ts`).
  *
  * On a race that takes children, the adult can add up to three to the same
  * sign-up, or sign up only them (`racing: false`). They are part of the one
@@ -139,6 +151,11 @@ export type PaymentStart =
       registrationId: string;
       clientSecret: string | null;
       amount: number;
+      /**
+       * What PayPal's buttons load with; null when PayPal is not configured
+       * or the organizer switched online payments off for this race.
+       */
+      paypal: PayPalClientConfig | null;
     }
   /** An earlier payment for this race already went through. */
   | { ok: true; confirmed: ConfirmedSignUp }
@@ -165,6 +182,20 @@ export type AthMovilButtonStart =
    */
   | { ok: false; fallback?: boolean; error?: string };
 
+export type PayPalStart =
+  /** Opened: PayPal's button shows it to the runner. */
+  | { ok: true; orderId: string }
+  /** An earlier payment for this sign-up went through. */
+  | { ok: true; confirmed: ConfirmedSignUp }
+  | { ok: false; error: string };
+
+export type PayPalResult =
+  | { state: "confirmed"; confirmed: ConfirmedSignUp }
+  /** Captured, and PayPal is still clearing it: the email follows when it does. */
+  | { state: "processing" }
+  /** Not approved yet, or not charged. `error`, a key under `register.errors`. */
+  | { state: "failed"; error: string };
+
 export type AthMovilButtonCheck =
   | { state: "waiting"; expiresAt: string }
   | { state: "confirmed"; confirmed: ConfirmedSignUp }
@@ -174,6 +205,9 @@ export type AthMovilButtonCheck =
   | { state: "failed"; error: string }
   /** Could not be checked just now; ask again. */
   | { state: "unknown" };
+
+/** The shape of a PayPal order id. */
+const PAYPAL_ORDER_ID = /^[A-Za-z0-9-]{1,64}$/;
 
 /** The shape of an ATH Móvil `ecommerceId`. */
 const ECOMMERCE_ID = /^[A-Za-z0-9-]{1,100}$/;
@@ -431,8 +465,11 @@ export async function startRegistrationPaymentAction(
   // Cards need Stripe configured and the organizer not to have switched them
   // off for this race.
   const cardsReady = stripeReady && category?.event.accepts_card_payments !== false;
-  // Without cards, the race's own ATH Móvil account is the only way to pay.
-  if (!cardsReady && !category?.event.account?.active) {
+  // PayPal goes into the platform's account too, under the same switch.
+  const paypal =
+    category?.event.accepts_card_payments !== false ? paypalClientConfig() : null;
+  // Without either, the race's own ATH Móvil account is the only way to pay.
+  if (!cardsReady && !paypal && !category?.event.account?.active) {
     return { ok: false, error: "paymentsUnavailable" };
   }
   const { data: existing } = category
@@ -537,7 +574,7 @@ export async function startRegistrationPaymentAction(
     if (intent && PAYABLE.has(intent.status)) {
       await getStripe().paymentIntents.cancel(intent.id).catch(() => null);
     }
-    return { ok: true, registrationId: reg.id, clientSecret: null, amount };
+    return { ok: true, registrationId: reg.id, clientSecret: null, amount, paypal };
   }
 
   const stripe = getStripe();
@@ -624,6 +661,7 @@ export async function startRegistrationPaymentAction(
     registrationId: reg.id,
     clientSecret: intent.client_secret,
     amount,
+    paypal,
   };
 }
 
@@ -746,6 +784,15 @@ export async function submitAthMovilPaymentAction(
     }
   }
 
+  // A PayPal order opened earlier is voided, so approving it later charges
+  // nothing; one already paid confirms the sign-up instead.
+  const paypal = await closeOpenPayPalOrders(registrationId);
+  if (paypal.state === "confirmed") {
+    revalidatePath("/", "layout");
+    return { ok: true, confirmed: await confirmedSignUp(supabase, paypal.registration) };
+  }
+  if (paypal.state === "busy") return { ok: false, error: "paymentProcessing" };
+
   // A payment pushed to the runner's phone earlier is withdrawn first, or
   // confirms the sign-up if they approved it after all.
   const pushed = await closeOpenButtonPayments(registrationId);
@@ -828,6 +875,23 @@ export async function startAthMovilButtonPaymentAction(
     },
   ]);
   if (!allowed) return { ok: false, error: "rateLimited" };
+
+  // The sign-up must be the runner's before anything is closed on it.
+  const { data: own } = await supabase
+    .from("registrations")
+    .select("id")
+    .eq("id", registrationId)
+    .eq("runner_id", userData.user.id)
+    .maybeSingle();
+  if (!own) return { ok: false, error: "registrationFailed" };
+
+  // A PayPal order opened earlier is voided first, as for a hand-sent payment.
+  const paypal = await closeOpenPayPalOrders(registrationId);
+  if (paypal.state === "confirmed") {
+    revalidatePath("/", "layout");
+    return { ok: true, confirmed: await confirmedSignUp(supabase, paypal.registration) };
+  }
+  if (paypal.state === "busy") return { ok: false, error: "paymentProcessing" };
 
   const started = await startButtonPayment({
     registrationId,
@@ -915,5 +979,91 @@ async function toCheck(
       return { state: "failed", error: "registrationCancelled" };
     default:
       return outcome;
+  }
+}
+
+/**
+ * Open a PayPal order for the runner's held sign-up: what PayPal's button
+ * calls when they click it. Any order opened earlier is voided first.
+ */
+export async function startPayPalOrderAction(
+  registrationId: string,
+  locale: string,
+): Promise<PayPalStart> {
+  if (!UUID.test(registrationId)) return { ok: false, error: "registrationFailed" };
+
+  const supabase = await createClient();
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return { ok: false, error: "sessionExpired" };
+
+  // Each click opens an order at PayPal.
+  const allowed = await withinLimits([
+    { action: "paypal:user", who: userData.user.id, limit: LIMITS.paypalPerUser },
+  ]);
+  if (!allowed) return { ok: false, error: "rateLimited" };
+
+  const started = await startPayPalOrder({
+    registrationId,
+    runnerId: userData.user.id,
+    locale: isLocale(locale) ? locale : "es",
+  });
+  if (!started.ok) return started;
+  if ("confirmed" in started) {
+    revalidatePath("/", "layout");
+    return { ok: true, confirmed: await confirmedSignUp(supabase, started.confirmed) };
+  }
+  return started;
+}
+
+/**
+ * The runner approved the order in PayPal's window: take the money and
+ * confirm the sign-up. Trusts nothing from the browser but the order id, and
+ * only for an order opened for this runner; what was paid comes from PayPal.
+ */
+export async function capturePayPalOrderAction(orderId: string): Promise<PayPalResult> {
+  if (typeof orderId !== "string" || !PAYPAL_ORDER_ID.test(orderId)) {
+    return { state: "failed", error: "registrationFailed" };
+  }
+
+  const supabase = await createClient();
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return { state: "failed", error: "sessionExpired" };
+
+  // Service role: runners cannot read the orders table.
+  const { data: order } = await createAdminClient()
+    .from("paypal_orders")
+    .select("runner_id")
+    .eq("order_id", orderId)
+    .maybeSingle();
+  if (!order || order.runner_id !== userData.user.id) {
+    return { state: "failed", error: "registrationFailed" };
+  }
+
+  return toPayPalResult(supabase, await syncPayPalOrder(orderId));
+}
+
+async function toPayPalResult(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  outcome: PayPalOutcome,
+): Promise<PayPalResult> {
+  switch (outcome.state) {
+    case "confirmed":
+      revalidatePath("/", "layout");
+      return {
+        state: "confirmed",
+        confirmed: await confirmedSignUp(supabase, outcome.registration),
+      };
+    case "processing":
+      return { state: "processing" };
+    case "refunded":
+      return { state: "failed", error: outcome.error };
+    case "cancelled":
+      return { state: "failed", error: "registrationCancelled" };
+    case "ended":
+      return { state: "failed", error: outcome.error ?? "paymentIncomplete" };
+    case "waiting":
+      return { state: "failed", error: "paymentIncomplete" };
+    default:
+      return { state: "failed", error: "paymentPayPalUnconfirmed" };
   }
 }

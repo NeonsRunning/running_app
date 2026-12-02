@@ -20,6 +20,15 @@ export type Json =
   | Json[];
 
 /** Where an ATH Móvil Payment Button payment stands; see lib/ath-movil/button. */
+/** Where a PayPal order stands; see 20261224120100_paypal_payments.sql. */
+export type PayPalOrderStatus =
+  | "created"
+  | "capturing"
+  | "pending"
+  | "completed"
+  | "voided"
+  | "failed";
+
 export type AthMovilButtonStatus =
   | "open"
   | "confirm"
@@ -495,7 +504,7 @@ export type Database = {
           medal_picked_up_at: string | null;
           /** When the runner was checked in on race day; null until then. */
           checked_in_at: string | null;
-          /** The reference number on the runner's ATH Móvil receipt. */
+          /** The reference number on the runner's ATH Móvil receipt, or the PayPal capture id. */
           payment_reference: string | null;
           /** Set while an ATH Móvil payment waits for an admin's review. */
           payment_submitted_at: string | null;
@@ -508,16 +517,21 @@ export type Database = {
           ath_movil_account_id: string | null;
           /** The ATH Móvil Payment Button payment that confirmed it, if one did. */
           ath_movil_ecommerce_id: string | null;
+          /** The PayPal order that confirmed it, if one did; its capture id is `payment_reference`. */
+          paypal_order_id: string | null;
           /** Set when the organizer or an admin took the runner off the event. */
           cancelled_at: string | null;
           cancelled_by: string | null;
           /** When the current checkout hold began; it lasts at most 2 hours. */
           hold_started_at: string | null;
-          /** Refunded through Stripe on the confirming payment, in dollars. */
+          /** Refunded through Stripe or PayPal on the confirming payment, in dollars. */
           amount_refunded: number;
           refunded_at: string | null;
           disputed_at: string | null;
-          /** Stripe's dispute status, e.g. "needs_response", "won", "lost". */
+          /**
+           * Stripe's dispute status, e.g. "needs_response", "won", "lost"; a
+           * PayPal dispute is mapped onto the same words.
+           */
           dispute_status: string | null;
           /** When the runner accepted the waiver at sign-up; null if never recorded. */
           waiver_accepted_at: string | null;
@@ -748,6 +762,51 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      /** PayPal orders opened for sign-ups. Service role only. */
+      paypal_orders: {
+        Row: {
+          order_id: string;
+          registration_id: string | null;
+          event_id: string | null;
+          runner_id: string | null;
+          email: string | null;
+          amount: number;
+          status: PayPalOrderStatus;
+          capturing_at: string | null;
+          capture_id: string | null;
+          paid_total: number | null;
+          completed_at: string | null;
+          settled_at: string | null;
+          refund_reason: string | null;
+          refunding_at: string | null;
+          refunded_at: string | null;
+          refund_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          order_id: string;
+          registration_id?: string | null;
+          event_id?: string | null;
+          runner_id?: string | null;
+          email?: string | null;
+          amount: number;
+          status?: PayPalOrderStatus;
+        };
+        Update: {
+          status?: PayPalOrderStatus;
+          capturing_at?: string | null;
+          capture_id?: string | null;
+          paid_total?: number | null;
+          completed_at?: string | null;
+          settled_at?: string | null;
+          refund_reason?: string | null;
+          refunding_at?: string | null;
+          refunded_at?: string | null;
+          refund_id?: string | null;
+        };
+        Relationships: [];
       };
       /** Payments opened with the ATH Móvil Payment Button. Service role only. */
       ath_movil_button_payments: {
@@ -1160,6 +1219,14 @@ export type Database = {
         Args: { p_ecommerce_id: string };
         Returns: Database["public"]["Tables"]["registrations"]["Row"];
       };
+      confirm_paypal_payment: {
+        Args: { p_order_id: string };
+        Returns: Database["public"]["Tables"]["registrations"]["Row"];
+      };
+      cancel_unpaid_paypal_registration: {
+        Args: { p_capture_id: string };
+        Returns: Database["public"]["Tables"]["registrations"]["Row"] | null;
+      };
       cancel_unpaid_registration: {
         Args: { p_payment_intent_id: string };
         Returns: Database["public"]["Tables"]["registrations"]["Row"] | null;
@@ -1421,6 +1488,8 @@ export type Database = {
           card_count: number;
           ath_gross: number;
           ath_count: number;
+          paypal_gross: number;
+          paypal_count: number;
         }[];
       };
       removed_event_visible: {
@@ -1450,7 +1519,7 @@ export type Database = {
       event_difficulty: "Easy" | "Moderate" | "Hard";
       event_status: "draft" | "published" | "removed";
       registration_status: "pending" | "confirmed" | "cancelled";
-      payment_method: "stripe" | "ath_movil";
+      payment_method: "stripe" | "ath_movil" | "paypal";
       result_status: "pending" | "accepted" | "rejected" | "disqualified";
       profile_gender: "f" | "m" | "x";
       shirt_size: "XS" | "S" | "M" | "L" | "XL" | "XXL";

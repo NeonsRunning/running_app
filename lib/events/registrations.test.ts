@@ -78,6 +78,13 @@ vi.mock("@/lib/ath-movil/button/payments", () => ({
   startButtonPayment: vi.fn(),
   syncButtonPayment: vi.fn(),
 }));
+const paypalClientConfig = vi.fn((): unknown => null);
+vi.mock("@/lib/paypal/config", () => ({ paypalClientConfig }));
+vi.mock("@/lib/paypal/payments", () => ({
+  closeOpenPayPalOrders: vi.fn(async () => ({ state: "clear" })),
+  startPayPalOrder: vi.fn(),
+  syncPayPalOrder: vi.fn(),
+}));
 
 const { startRegistrationPaymentAction } = await import("./registrations");
 type ChildInput = import("./registrations").ChildInput;
@@ -143,6 +150,7 @@ beforeEach(() => {
 
   getUser.mockResolvedValue({ data: { user: { id: RUNNER } } });
   withinLimits.mockResolvedValue(true);
+  paypalClientConfig.mockReturnValue(null);
   rpc.mockResolvedValue({ data: reg, error: null });
   stripe.paymentIntents.create.mockResolvedValue({
     id: "pi_new",
@@ -236,6 +244,7 @@ describe("startRegistrationPaymentAction", () => {
       registrationId: "reg-1",
       clientSecret: "secret_new",
       amount: 50.23,
+      paypal: null,
     });
     expect(stripe.paymentIntents.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -245,6 +254,18 @@ describe("startRegistrationPaymentAction", () => {
       }),
       { idempotencyKey: "pi-reg-1-5023-none" },
     );
+  });
+
+  it("hands the payment step PayPal's client config when PayPal is set up", async () => {
+    paypalClientConfig.mockReturnValue({ clientId: "pp-client", environment: "sandbox" });
+
+    expect(await startRegistrationPaymentAction(input)).toEqual({
+      ok: true,
+      registrationId: "reg-1",
+      clientSecret: "secret_new",
+      amount: 50.23,
+      paypal: { clientId: "pp-client", environment: "sandbox" },
+    });
   });
 
   it("sends the database nothing about price or status", async () => {
@@ -441,9 +462,31 @@ describe("startRegistrationPaymentAction", () => {
         registrationId: "reg-1",
         clientSecret: null,
         amount: 50.23,
+        paypal: null,
       });
       expect(rpc).toHaveBeenCalled();
       expect(stripe.paymentIntents.create).not.toHaveBeenCalled();
+    });
+
+    it("offers no PayPal either: it pays into the platform's account, as a card does", async () => {
+      paypalClientConfig.mockReturnValue({ clientId: "pp-client", environment: "sandbox" });
+      answerUser = (q) =>
+        q.table === "event_categories" ? cardsOff({ active: true }) : { data: null };
+
+      const result = await startRegistrationPaymentAction(input);
+      expect(result).toMatchObject({ ok: true, clientSecret: null, paypal: null });
+    });
+
+    it("refuses with no ATH Móvil account, even when PayPal is configured", async () => {
+      paypalClientConfig.mockReturnValue({ clientId: "pp-client", environment: "sandbox" });
+      answerUser = (q) =>
+        q.table === "event_categories" ? cardsOff(null) : { data: null };
+
+      expect(await startRegistrationPaymentAction(input)).toEqual({
+        ok: false,
+        error: "paymentsUnavailable",
+      });
+      expect(rpc).not.toHaveBeenCalled();
     });
 
     it("refuses when the race has no active ATH Móvil account either", async () => {

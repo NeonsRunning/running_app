@@ -20,6 +20,8 @@ import {
   AthMovilUnderReview,
   type AthMovilButtonHandle,
 } from "@/components/register/ath-movil-payment";
+import { PayPalPayment } from "@/components/register/paypal-payment";
+import type { PayPalClientConfig } from "@/lib/paypal/config";
 import {
   ChildrenFields,
   ageOn,
@@ -141,7 +143,7 @@ export type Runner = {
 
 type Errors = Partial<Record<keyof Runner, string>>;
 
-type PaymentMethod = "stripe" | "ath_movil";
+type PaymentMethod = "stripe" | "paypal" | "ath_movil";
 
 /** The runner's unpaid sign-up as ATH Móvil left it; see `getAthMovilStatus`. */
 export type AthMovilStatus =
@@ -375,6 +377,8 @@ export function RegistrationFlow({
     registrationId: string;
     clientSecret: string | null;
     amount: number;
+    /** What PayPal's button loads with; null when PayPal is not on offer. */
+    paypal: PayPalClientConfig | null;
   } | null>(null);
   const paymentRef = useRef<PaymentHandle>(null);
   const [chosenMethod, setChosenMethod] = useState<PaymentMethod>("stripe");
@@ -388,12 +392,23 @@ export function RegistrationFlow({
   // The account the organizer picked for this race, if it takes ATH Móvil.
   const athAccount = event.bookable ? event.athMovil : undefined;
   const athAvailable = Boolean(athAccount);
-  // Whatever was picked, fall back to the method actually on offer.
-  const method: PaymentMethod = athAvailable
-    && (chosenMethod === "ath_movil" || !stripeAvailable)
-    ? "ath_movil"
-    : "stripe";
+  const paypalAvailable = Boolean(payment?.paypal);
+  // The ways to pay this race offers, in the order they are listed.
+  const offered = (
+    [
+      stripeAvailable && "stripe",
+      paypalAvailable && "paypal",
+      athAvailable && "ath_movil",
+    ] as const
+  ).filter((m): m is PaymentMethod => Boolean(m));
+  // Whatever was picked, fall back to a method actually on offer.
+  const method: PaymentMethod = offered.includes(chosenMethod)
+    ? chosenMethod
+    : (offered[0] ?? "stripe");
   const payingByAth = event.bookable && method === "ath_movil";
+  // PayPal's own button is the call to action: its window only opens from a
+  // click on it, so the flow's Complete button steps aside.
+  const payingByPayPal = event.bookable && method === "paypal" && paypalAvailable;
   // With Payment Button keys on the account, ATH Móvil is asked for the money
   // in the runner's app; the hand-sent instructions are the fallback.
   const athPush =
@@ -637,6 +652,7 @@ export function RegistrationFlow({
             registrationId: result.registrationId,
             clientSecret: result.clientSecret,
             amount: result.amount,
+            paypal: result.paypal,
           });
           setStep(4);
         })
@@ -679,6 +695,14 @@ export function RegistrationFlow({
         })
         .catch(() => fail("registrationFailed"))
         .finally(() => setSubmitting(false));
+      return;
+    }
+    if (step === 4 && payingByPayPal) {
+      // The button is hidden then; nothing calls this. Kept for a keyboard
+      // shortcut or a stale click: point at PayPal's button.
+      document
+        .querySelector<HTMLElement>("[data-paypal-payment]")
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     if (step === 4 && event.bookable) {
@@ -1564,7 +1588,9 @@ export function RegistrationFlow({
                     ? "register.athMovil.button.body"
                     : payingByAth
                       ? "register.athMovil.body"
-                      : "register.step4.body",
+                      : payingByPayPal
+                        ? "register.paypal.body"
+                        : "register.step4.body",
                 )}
               </p>
 
@@ -1577,10 +1603,13 @@ export function RegistrationFlow({
                 </p>
               ) : null}
 
-              {payment && stripeAvailable && athAvailable ? (
+              {payment && offered.length > 1 ? (
                 <RadioGroup
                   aria-label={t("register.paymentMethod.group")}
-                  className="mt-8 grid gap-0.5 border-2 border-line bg-line sm:grid-cols-2"
+                  className={cn(
+                    "mt-8 grid gap-0.5 border-2 border-line bg-line",
+                    offered.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2",
+                  )}
                 >
                   {(
                     [
@@ -1590,12 +1619,19 @@ export function RegistrationFlow({
                         detail: t("register.paymentMethod.cardDetail"),
                       },
                       {
+                        value: "paypal",
+                        label: t("register.paymentMethod.paypal"),
+                        detail: t("register.paymentMethod.paypalDetail"),
+                      },
+                      {
                         value: "ath_movil",
                         label: t("register.paymentMethod.athMovil"),
                         detail: t("register.paymentMethod.athMovilDetail"),
                       },
                     ] as const
-                  ).map(({ value, label, detail }) => {
+                  )
+                    .filter(({ value }) => offered.includes(value))
+                    .map(({ value, label, detail }) => {
                     const on = method === value;
                     return (
                       <button
@@ -1679,6 +1715,21 @@ export function RegistrationFlow({
                         ? t("register.athMovil.referenceRequired")
                         : undefined
                     }
+                  />
+                </div>
+              ) : payingByPayPal && payment?.paypal ? (
+                <div className="mt-8" data-paypal-payment>
+                  <p className="mb-6 font-mono text-[11px] tracking-[0.14em] text-neon-lime uppercase">
+                    {t("register.step4.hold")}
+                  </p>
+                  <PayPalPayment
+                    // A repriced order starts afresh.
+                    key={`${payment.registrationId}-${payment.amount}`}
+                    registrationId={payment.registrationId}
+                    amount={payment.amount}
+                    config={payment.paypal}
+                    onConfirmed={finish}
+                    onError={fail}
                   />
                 </div>
               ) : event.bookable && payment?.clientSecret && stripeAvailable ? (
@@ -1836,6 +1887,11 @@ export function RegistrationFlow({
             </div>
 
             <div className="hidden px-5 py-7 sm:px-7 lg:block">
+              {step === 4 && payingByPayPal ? (
+                <p className="border-2 border-line p-4 text-[14px] leading-relaxed text-fg-dim">
+                  {t("register.paypal.useButton")}
+                </p>
+              ) : (
               <Button
                 block
                 size="xl"
@@ -1853,6 +1909,7 @@ export function RegistrationFlow({
                         : t("register.summary.complete")
                     : t("register.summary.continue")}
               </Button>
+              )}
               {step > 1 ? (
                 <Button
                   block
@@ -1917,6 +1974,11 @@ export function RegistrationFlow({
               {t("register.summary.back")}
             </button>
           ) : null}
+          {step === 4 && payingByPayPal ? (
+            <p className="flex min-h-14 flex-1 items-center border-l-2 border-line px-4 text-xs leading-snug text-fg-dim">
+              {t("register.paypal.useButtonShort")}
+            </p>
+          ) : (
           <Button
             size="lg"
             onClick={goNext}
@@ -1934,6 +1996,7 @@ export function RegistrationFlow({
                     : t("register.summary.completeShort")
                 : t("register.summary.continue")}
           </Button>
+          )}
         </div>
       </div>
     </div>

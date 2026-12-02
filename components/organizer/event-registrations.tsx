@@ -288,6 +288,7 @@ export function EventRegistrations({
     if (row.paymentMethod === "ath_movil")
       return t("eventRegistrations.athMovil");
     if (row.paymentMethod === "stripe") return t("eventRegistrations.card");
+    if (row.paymentMethod === "paypal") return t("eventRegistrations.paypal");
     return "—";
   }
 

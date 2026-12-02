@@ -113,12 +113,14 @@ export function PaymentKpis({
         />
         <Tile
           label={t(k("byMethod"))}
-          value={`${fmt.number(share(kpis.cardGross, kpis.gross))}% · ${fmt.number(
-            share(kpis.athGross, kpis.gross),
-          )}%`}
+          value={[kpis.cardGross, kpis.paypalGross, kpis.athGross]
+            .map((gross) => `${fmt.number(share(gross, kpis.gross))}%`)
+            .join(" · ")}
           detail={t(k("byMethodDetail"), {
             card: fmt.money(kpis.cardGross),
             cardCount: fmt.number(kpis.cardCount),
+            paypal: fmt.money(kpis.paypalGross),
+            paypalCount: fmt.number(kpis.paypalCount),
             ath: fmt.money(kpis.athGross),
             athCount: fmt.number(kpis.athCount),
           })}

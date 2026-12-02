@@ -450,7 +450,11 @@
       "childAgeNotEligible": "A child’s age on race day is outside this race’s limits. Children are under 18 and at least the race’s minimum age.",
       "guardianUnderage": "You must be 18 or older on race day to register children.",
       "athMovilPhoneInvalid": "Enter the 10-digit phone number your ATH Móvil is on, like 787-555-0148.",
-      "athMovilButtonFailed": "ATH Móvil couldn’t start the payment right now. You can still send it from the app yourself — the steps are below."
+      "athMovilButtonFailed": "ATH Móvil couldn’t start the payment right now. You can still send it from the app yourself — the steps are below.",
+      "paymentPayPalFailed": "PayPal couldn’t start the payment. Try again, or choose another payment method.",
+      "paymentPayPalDeclined": "PayPal declined the payment and nothing was charged. Try again with another funding source, or choose another payment method.",
+      "paymentPayPalRepriced": "Your order changed in another tab, so this payment was cancelled and nothing was charged. Review the total and pay again.",
+      "paymentPayPalUnconfirmed": "We couldn’t confirm your PayPal payment just now. Don’t pay again — reload this page in a minute to see your registration."
     },
     "confirmToastTitle": "You're in!",
     "confirmToastBody": "Bib #1048 confirmed for {event}.",
@@ -588,6 +592,8 @@
       "group": "Payment method",
       "card": "Card",
       "cardDetail": "Credit or debit card, Apple Pay or Google Pay. Confirmed instantly.",
+      "paypal": "PayPal",
+      "paypalDetail": "Pay with your PayPal balance, bank or a card saved in PayPal. Confirmed instantly.",
       "athMovil": "ATH Móvil",
       "athMovilDetail": "Pay from the ATH Móvil app. Verified by hand within 48 hours."
     },
@@ -666,6 +672,17 @@
         "categoryFull": "That distance is sold out. Pick another.",
         "guardianUnderage": "You must be 18 or older on race day to register children."
       }
+    },
+    "paypal": {
+      "body": "Pay through PayPal: log in to your account in PayPal’s window and approve the amount. We never see your PayPal login or card details.",
+      "amount": "Amount to pay",
+      "instructions": "Click the PayPal button. Your registration is confirmed as soon as you approve the payment.",
+      "loading": "Loading PayPal…",
+      "unavailable": "PayPal didn’t load. Check your connection, or choose another payment method.",
+      "capturing": "Confirming your payment with PayPal…",
+      "clearing": "PayPal took your payment and is still clearing it. Your registration is confirmed as soon as it clears, and we’ll email you. You don’t need to pay again.",
+      "useButton": "Use the PayPal button on the left to pay.",
+      "useButtonShort": "Pay with the PayPal button above."
     }
   },
   "emails": {
@@ -697,6 +714,8 @@
       "footer": "You’re receiving this because you registered for {event} on NEONS RUNNING. Your card receipt arrives in a separate email.",
       "totalAthMovil": "Total paid (ATH Móvil)",
       "footerAthMovil": "You’re receiving this because you registered for {event} on NEONS RUNNING. Your ATH Móvil receipt is in the ATH Móvil app.",
+      "totalPayPal": "Total paid (PayPal)",
+      "footerPayPal": "You’re receiving this because you registered for {event} on NEONS RUNNING. PayPal sends your receipt in a separate email.",
       "preheaderGuardian": "The children you registered are in. Here are their bibs and race details.",
       "introWithChildren": "Your spot at {event} is confirmed, and so are the children you registered. Keep this email handy for race day.",
       "introGuardian": "The children you registered for {event} are confirmed. Keep this email handy for race day: it has their bib numbers.",
@@ -2026,8 +2045,8 @@
     "athMovilAccountOff": "Don’t accept ATH Móvil",
     "athMovilAccountRetired": "retired",
     "cardPayments": {
-      "title": "Accept card payments",
-      "detail": "Runners can pay by card at checkout, through Stripe. Turn off for a race that takes ATH Móvil only. Changing it applies to new checkouts only."
+      "title": "Accept card and PayPal payments",
+      "detail": "Runners can pay by card through Stripe, or with PayPal, at checkout. Turn off for a race that takes ATH Móvil only. Changing it applies to new checkouts only."
     },
     "sale": {
       "title": "Put this event on sale",
@@ -2129,6 +2148,7 @@
     "methodLabel": "Method",
     "methodAll": "All methods",
     "methodStripe": "Card",
+    "methodPayPal": "PayPal",
     "methodAthMovil": "ATH Móvil",
     "sortLabel": "Sort by",
     "sortOptions": {
@@ -2197,8 +2217,8 @@
       "salesTaxDetail": "Collected on payments kept",
       "donations": "Donations",
       "donationsDetail": "Runners’ gifts, on payments kept",
-      "byMethod": "Card · ATH Móvil",
-      "byMethodDetail": "Card {card} ({cardCount}) · ATH Móvil {ath} ({athCount})"
+      "byMethod": "Card · PayPal · ATH Móvil",
+      "byMethodDetail": "Card {card} ({cardCount}) · PayPal {paypal} ({paypalCount}) · ATH Móvil {ath} ({athCount})"
     },
     "applying": "Applying…",
     "loading": "Updating results…",
@@ -2488,6 +2508,7 @@
     "searchAria": "Search registrations",
     "exportCsv": "Export CSV",
     "card": "Card",
+    "paypal": "PayPal",
     "athMovil": "ATH Móvil",
     "remove": "Remove",
     "working": "Working…",

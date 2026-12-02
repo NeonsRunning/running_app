@@ -1002,11 +1002,14 @@ export type CancelledRegistrationRow = {
   categoryId: string | null;
   /** What they paid, in dollars. */
   amount: number;
-  paymentMethod: "stripe" | "ath_movil" | null;
-  /** The ATH Móvil receipt's reference, to find the payment to refund. */
+  paymentMethod: "stripe" | "ath_movil" | "paypal" | null;
+  /**
+   * The ATH Móvil receipt's reference, or the PayPal capture id: what to look
+   * the payment up by to refund it.
+   */
   paymentReference: string | null;
   cancelledAt: string;
-  /** Refunded through Stripe so far, in dollars; 0 when none is recorded. */
+  /** Refunded through Stripe or PayPal so far, in dollars; 0 when none is recorded. */
   amountRefunded: number;
   /** Stripe's dispute status when the runner's bank disputed the payment. */
   disputeStatus: string | null;

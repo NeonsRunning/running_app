@@ -176,12 +176,12 @@ export async function settlePayment(
   }
 
   // Whether this is the payment that confirmed the sign-up. Being the
-  // PaymentIntent on file is not enough: a sign-up confirmed by an approved
-  // ATH Móvil payment keeps the card payment that was open beside it, and a
-  // runner who pays that one afterwards has paid twice. That is a duplicate
-  // to refund, like any other second payment.
+  // PaymentIntent on file is not enough: a sign-up confirmed by ATH Móvil or
+  // PayPal keeps the card payment that was open beside it, and a runner who
+  // pays that one afterwards has paid twice. That is a duplicate to refund,
+  // like any other second payment.
   const confirmedIt =
-    data.payment_intent_id === intent.id && data.payment_method !== "ath_movil";
+    data.payment_intent_id === intent.id && data.payment_method === "stripe";
 
   // The organizer or an admin took the runner off the race after this payment
   // confirmed it: a late or replayed report of that same payment. Nothing to

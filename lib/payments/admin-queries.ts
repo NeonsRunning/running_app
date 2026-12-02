@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 export const ADMIN_PAYMENTS_PAGE_SIZE = 50;
 
 export type PaymentMethod = Database["public"]["Enums"]["payment_method"];
-export const PAYMENT_METHODS: readonly PaymentMethod[] = ["stripe", "ath_movil"];
+export const PAYMENT_METHODS: readonly PaymentMethod[] = ["stripe", "paypal", "ath_movil"];
 
 export type PaymentSort = "paid" | "amount" | "runner" | "event";
 export const PAYMENT_SORTS: readonly PaymentSort[] = ["paid", "amount", "runner", "event"];
@@ -104,7 +104,7 @@ export async function listAdminPayments(
       disputeStatus: r.dispute_status,
       state: paymentState(r),
       reference:
-        r.payment_method === "ath_movil" ? r.payment_reference : r.payment_intent_id,
+        r.payment_method === "stripe" ? r.payment_intent_id : r.payment_reference,
       paidAt: r.paid_at,
     })),
     total: Number(data[0]?.total_count ?? 0),
@@ -129,13 +129,15 @@ export type AdminPaymentKpis = {
   cardCount: number;
   athGross: number;
   athCount: number;
+  paypalGross: number;
+  paypalCount: number;
 };
 
 const NO_KPIS: AdminPaymentKpis = {
   payments: 0, gross: 0, refunded: 0, refunds: 0, disputesLost: 0,
   disputesOpen: 0, disputesOpenCount: 0, net: 0, serviceFees: 0,
   salesTax: 0, donations: 0, cardGross: 0, cardCount: 0, athGross: 0,
-  athCount: 0,
+  athCount: 0, paypalGross: 0, paypalCount: 0,
 };
 
 /**
@@ -175,5 +177,8 @@ export async function getAdminPaymentKpis(
     cardCount: Number(r.card_count),
     athGross: Number(r.ath_gross),
     athCount: Number(r.ath_count),
+    // Zero until 20261224120100_paypal_payments.sql adds the columns.
+    paypalGross: Number(r.paypal_gross ?? 0),
+    paypalCount: Number(r.paypal_count ?? 0),
   };
 }

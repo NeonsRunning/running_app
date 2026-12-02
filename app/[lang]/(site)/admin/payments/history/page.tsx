@@ -211,6 +211,7 @@ export default async function AdminPaymentHistoryPage(
           >
             <option value="">{t("adminPaymentHistory.methodAll")}</option>
             <option value="stripe">{t("adminPaymentHistory.methodStripe")}</option>
+            <option value="paypal">{t("adminPaymentHistory.methodPayPal")}</option>
             <option value="ath_movil">{t("adminPaymentHistory.methodAthMovil")}</option>
           </select>
         </div>

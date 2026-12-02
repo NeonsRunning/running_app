@@ -35,6 +35,7 @@ export function CancelledRegistrations({
   function method(row: CancelledRegistrationRow) {
     if (row.paymentMethod === "ath_movil") return t("eventRegistrations.athMovil");
     if (row.paymentMethod === "stripe") return t("eventRegistrations.card");
+    if (row.paymentMethod === "paypal") return t("eventRegistrations.paypal");
     return "—";
   }
 
@@ -42,7 +43,10 @@ export function CancelledRegistrations({
     if (row.amountRefunded >= row.amount) return t(k("refundedFull"));
     if (row.amountRefunded > 0)
       return t(k("refundedPartly"), { amount: fmt.money(row.amountRefunded) });
-    return row.paymentMethod === "stripe" ? t(k("notRefunded")) : t(k("notRecorded"));
+    // Card and PayPal refunds are reported back to us; ATH Móvil's are not.
+    return row.paymentMethod === "stripe" || row.paymentMethod === "paypal"
+      ? t(k("notRefunded"))
+      : t(k("notRecorded"));
   }
 
   return (
