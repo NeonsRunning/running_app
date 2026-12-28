@@ -301,7 +301,8 @@ export function CheckInStation({ list }: { list: CheckInList }) {
             </div>
           ) : active.checkedInAt ? (
             <div className="animate-pop-in mt-9 border-2 border-neon-lime bg-neon-lime/10 px-5 py-8 text-center">
-              <p className="font-display text-5xl font-black text-neon-lime uppercase">
+              {/* Scales with the screen: "Registrado" is wider than a phone at 5xl. */}
+              <p className="font-display text-[min(10vw,3rem)] leading-none font-black text-neon-lime uppercase">
                 {t("checkin.checkedIn")}
               </p>
               <p className="mt-3 text-sm text-fg-muted">
